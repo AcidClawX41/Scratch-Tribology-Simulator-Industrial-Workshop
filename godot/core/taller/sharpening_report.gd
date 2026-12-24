@@ -103,6 +103,8 @@ static func evaluate(f: Dictionary) -> Dictionary:
 			_crit(crit, "sin_filo", "Filo", false, float(RUBRIC["sin_filo"]) * (1.0 - reached), "El bisel no ha llegado al filo en el %s %% de la hoja: queda filo romo (hasta %s µm en el plano del vértice)." % [_fmt((1.0 - reached) * 100.0, 0), _fmt(float(bevel.get("gap_um", 0.0)), 0)], "sharpening_bevel.gd: retroceso de la cara = metal arrancado / área (Q/A, grinding.gd)")
 		elif kind == "broca" and reached < 1.0 - 1e-9:
 			_crit(crit, "desgaste", "Filo", false, float(RUBRIC["desgaste"]) * (1.0 - reached), "Falta quitar el desgaste del flanco en %s de los dos labios." % ("uno" if reached >= 0.5 else "ninguno de"), "grinding.gd: retroceso del flanco = metal arrancado / área de la punta que toca la muela")
+		elif kind == "punta" and reached < 1.0 - 1e-9:
+			_crit(crit, "desgaste", "Punta", false, float(RUBRIC["desgaste"]), "La punta sigue roma: falta quitar el desgaste del cono (va por el %s %%)." % _fmt(float(bevel.get("progress_mean", 0.0)) * 100.0, 0), "grinding.gd: retroceso del cono = metal arrancado / área que toca la muela")
 		if not comb.is_empty():
 			var loss := float(comb.get("max_loss_hrc", 0.0))
 			if bool(comb.get("burned", false)):
@@ -127,7 +129,7 @@ static func evaluate(f: Dictionary) -> Dictionary:
 		lost += float(c["lost"])
 	var grade: Variant = null
 	var verdict := "Sin afilar todavía: pulsa «Afilar»."
-	var unfinished := ran and float(bevel.get("reached", 0.0)) < 1.0 - 1e-9 and (edge or kind == "broca")
+	var unfinished := ran and float(bevel.get("reached", 0.0)) < 1.0 - 1e-9 and (edge or kind in ["broca", "punta"])
 	if ran:
 		var gv := clampf(10.0 - lost, 0.0, cap)
 		grade = gv
@@ -167,7 +169,6 @@ static func advice(f: Dictionary, ang: Dictionary = {}) -> Array:
 	var tool: Dictionary = f.get("tool", {})
 	var rec: Dictionary = f.get("rec", {})
 	var idle: Dictionary = f.get("idle", {})
-	var cold: Dictionary = f.get("cold", {})
 	var machine: Dictionary = f.get("machine", {})
 	var wheel: Dictionary = f.get("wheel", {})
 	var comb: Dictionary = f.get("combined", {})
@@ -285,7 +286,7 @@ static func advice(f: Dictionary, ang: Dictionary = {}) -> Array:
 		for fd in check.get("findings", []):
 			dtxt += str(fd["message"]) + " "
 		if mk == "afiladora_brocas":
-			dtxt += "Con la MR-13A la pinza fija la broca: los labios salen iguales y la incidencia es la de la máquina."
+			dtxt += "Con la %s la pinza fija la broca: los labios salen iguales y la incidencia es la de la máquina." % str((f.get("machine", {}) as Dictionary).get("name", "afiladora")).get_slice(" (", 0)
 		_tip(out, "broca", "Broca", dtxt.strip_edges(), G.SRC_TC9524_DRILL + "; " + G.SRC_US4031672 + "; " + G.SRC_MAZOFF)
 	elif kind == "fresa" and not check.is_empty():
 		var ftxt := ""
@@ -387,7 +388,7 @@ static func _angle_check(kind: String, hand: Dictionary, tool: Dictionary, rec: 
 			var ok2 := beta >= m_lo - EDGE_TOLERANCE_DEG and beta <= m_hi + EDGE_TOLERANCE_DEG
 			var adv2 := "Afilas a %s°. Mantén el ángulo original (≈%s°; %s–%s° en algunas marcas) y amuela solo la cara de arriba; quita lo mismo de los dos extremos y equilibra la cuchilla." % [_fmt(beta, 1), _fmt(float(mower["value"]), 0), _fmt(float(mower["brands_min"]), 0), _fmt(float(mower["brands_max"]), 0)]
 			return { "ok": ok2, "text": "Ángulo de %s°, fuera del de las cuchillas (%s–%s°)." % [_fmt(beta, 1), _fmt(m_lo, 0), _fmt(m_hi, 0)], "advice": adv2, "source": str(mower["source"]) }
-		"broca":
+		"broca", "punta":
 			return {}
 		"fresa":
 			return {}

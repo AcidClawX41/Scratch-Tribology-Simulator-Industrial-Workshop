@@ -632,7 +632,7 @@ static func bar_profile(p: Dictionary) -> Dictionary:
 ## Magnitudes absolutas (no por metro). La cara calentada es el flanco de un labio (DRILL.heated del cono).
 static func drill_profile(p: Dictionary) -> Dictionary:
 	var d := maxf(Heat.input_num(p, "diameter_mm", 8.0), 0.5) * 1e-3
-	var point := clampf(Heat.input_num(p, "point_deg", 118.0), 60.0, 170.0)
+	var point := clampf(Heat.input_num(p, "point_deg", 118.0), 10.0, 170.0)
 	var fill := clampf(Heat.input_num(p, "fill", DRILL["fill"]["value"]), 0.1, 1.0)
 	var web := clampf(Heat.input_num(p, "web", DRILL["web"]["value"]), 0.02, 0.5)
 	var heated := clampf(Heat.input_num(p, "heated", DRILL["heated"]["value"]), 0.0, 1.0)

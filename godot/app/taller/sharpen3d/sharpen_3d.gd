@@ -9,7 +9,7 @@
 ##   set_machine(view)  { kind: "banco" | "humeda_lenta" | "amoladora" | "afilabrocas" | "afilafresas", rpm, wet,
 ##                      wheels: [{ position, d_mm, width_mm (null: ancho de dibujo), abrasive_id, grit, rpm, wet,
 ##                      honing, selected }] }
-##   set_tool(view)     { kind: "cuchillo" | "hacha" | "cortacesped" | "broca" | "fresa", length_mm, width_mm o
+##   set_tool(view)     { kind: "cuchillo" | "hacha" | "cortacesped" | "broca" | "punta" | "fresa", length_mm, width_mm o
 ##                      diameter_mm, spine_mm, steel_id, flutes (opcional) }
 ##   set_state(view)    cada fotograma: { angle_deg, force_n, contact, contact_pos (0–1 a lo largo del filo),
 ##                      edge_temp_c: PackedFloat32Array a lo largo del filo, max_temp_c, sparks: { rate, color,
@@ -35,6 +35,7 @@ const Tools = preload("res://app/taller/sharpen3d/tools.gd")
 const MachineWheels = preload("res://app/taller/sharpen3d/machine_wheels.gd")
 const MachineGrinder = preload("res://app/taller/sharpen3d/machine_grinder.gd")
 const MachineCompact = preload("res://app/taller/sharpen3d/machine_compact.gd")
+const MachineMr13b = preload("res://app/taller/sharpen3d/machine_mr13b.gd")
 const OrbitRig = preload("res://app/taller/sharpen3d/orbit_rig.gd")
 const Sparks = preload("res://core/taller/sparks.gd")
 const Sharpening = preload("res://core/taller/sharpening.gd")
@@ -65,10 +66,10 @@ const STROBE_FULL_DEG := 75.0
 const STROBE_APPARENT_RPS := 0.35
 const RETRACT_M := 0.02  # lo que se separa la herramienta cuando no toca
 const CONTACT_TAU := 0.08  # s: suavizado del acercamiento (dibujo)
-const DEFAULT_ANGLE := { "cuchillo": 15.0, "hacha": 13.75, "cortacesped": 30.0, "broca": 118.0, "fresa": 7.0 }
+const DEFAULT_ANGLE := { "cuchillo": 15.0, "hacha": 13.75, "cortacesped": 30.0, "broca": 118.0, "punta": 30.0, "fresa": 7.0 }
 ## Caída de dibujo del color de revenido hacia el lomo si la simulación solo da la temperatura a lo largo del filo
 ## (m). No es un perfil térmico: la oleada 2 puede dar temp_field o tint_depth_mm.
-const TINT_LEN := { "cuchillo": 0.0015, "hacha": 0.004, "cortacesped": 0.003, "broca": 0.0015, "fresa": 0.001 }
+const TINT_LEN := { "cuchillo": 0.0015, "hacha": 0.004, "cortacesped": 0.003, "broca": 0.0015, "punta": 0.001, "fresa": 0.001 }
 const SECTION_LAYER := 3
 const HOUSING_LAYER := 2
 const MOBILE_SPARK_FACTOR := 0.35
@@ -174,12 +175,18 @@ func set_state(v: Dictionary) -> void:
 ## escala perpendicular al filo con el bisel y el ángulo; en brocas y fresas, la punta de perfil sobre la muela).
 func set_view(name: String, instant := false) -> void:
 	var v: String = VIEW_ALIASES.get(name.to_lower(), name.to_lower())
-	if not VIEWS.has(v):
+	# (una máquina puede traer vistas propias, como los puertos de la MR-13B)
+	if not VIEWS.has(v) and not (_mrig.get("cam", {}) as Dictionary).has(v):
 		push_warning("Vista desconocida: %s" % name)
 		return
 	view = v
 	_ensure_built()
 	_apply_view(instant)
+
+
+## ¿Tiene esa vista la máquina de ahora? (Las de la MR-13B: «pinzas», «alineador», «angulo», «interruptor», «alma».)
+func has_view(name: String) -> bool:
+	return VIEWS.has(name) or (_mrig.get("cam", {}) as Dictionary).has(name)
 
 
 ## Tabla de colores de revenido del core: filas { t, hex } (panels.gd → TEMPER_COLORS, la que usa edge_thermal.gd)
@@ -342,6 +349,8 @@ func _build_machine(v: Dictionary) -> Dictionary:
 		"amoladora":
 			return MachineGrinder.build(_world, v, mobile)
 		"afilabrocas", "afilafresas":
+			if str(v.get("machine_id", "")) == MachineMr13b.MACHINE_ID:
+				return MachineMr13b.build(_world, v, mobile)
 			return MachineCompact.build(_world, v, mobile)
 		"humeda_lenta":
 			return MachineWheels.build(_world, v, mobile)
@@ -351,7 +360,9 @@ func _build_machine(v: Dictionary) -> Dictionary:
 
 
 static func _machine_key(v: Dictionary) -> String:
-	var parts: Array = [str(v.get("kind", "banco")), str(bool(v.get("quench_pot", false)))]
+	# (la MR-13B tiene su propio modelo; las demás afiladoras de brocas comparten el genérico)
+	var own := str(v.get("machine_id", "")) == MachineMr13b.MACHINE_ID
+	var parts: Array = [str(v.get("kind", "banco")), str(bool(v.get("quench_pot", false))), str(own)]
 	for w in v.get("wheels", []):
 		if w is Dictionary:
 			parts.append("%s,%s,%s,%s,%s,%s,%s,%s,%s" % [w.get("position", ""), w.get("d_mm", ""), w.get("width_mm", ""),
@@ -533,7 +544,8 @@ func _compute_pose(st: Dictionary, retract: float) -> Dictionary:
 		"amoladora":
 			p = MachineGrinder.pose(_mrig, _trig, st, retract)
 		"afilabrocas", "afilafresas":
-			p = MachineCompact.pose(_mrig, _trig, st, retract)
+			p = MachineMr13b.pose(_mrig, _trig, st, retract) if str(_mrig.get("model", "")) == MachineMr13b.MACHINE_ID \
+				else MachineCompact.pose(_mrig, _trig, st, retract)
 		_:
 			p = MachineWheels.pose(_mrig, _trig, st, retract)
 			if p.has("tool_xf"):
@@ -569,6 +581,11 @@ func _spin_wheels(st: Dictionary, dt: float) -> void:
 		w["rpm_shown"] = rpm
 		w["deg_per_frame"] = per_frame
 		w["blur"] = blur
+		if (w as Dictionary).has("spinner"):
+			# Piezas que giran con la muela (el ventilador de la MR-13B): deprisa, solo un disco borroso
+			(w["spinner"] as Node3D).rotation.x = float(w["angle"])
+			(w["spinner"] as Node3D).visible = blur < 1.2
+			(w["spinner_blur"] as Node3D).visible = blur >= 1.2
 
 
 func _update_tool_shader(st: Dictionary) -> void:
@@ -771,6 +788,8 @@ func _apply_view(instant: bool) -> void:
 		return
 	var cam: Dictionary = _mrig.get("cam", {})
 	var mask := 0xFFFFF & ~(1 << (SECTION_LAYER - 1))
+	if not VIEWS.has(view) and not cam.has(view):
+		view = "general"  # la vista propia de otra máquina
 	(_sec["root"] as Node3D).visible = view == "seccion"
 	match view:
 		"general":
@@ -783,6 +802,11 @@ func _apply_view(instant: bool) -> void:
 			_rig.call("set_orbit", _pose.get("contact", cam.get("general", {}).get("target", Vector3.ZERO)),
 				float(f.get("yaw", -30.0)), float(f.get("pitch", 14.0)), float(f.get("distance", 0.13)), 32.0, instant)
 			_rig.call("set_mask", mask)
+		_:
+			if cam.has(view):
+				var o: Dictionary = cam[view]
+				_rig.call("set_orbit", o["target"], float(o["yaw"]), float(o["pitch"]), float(o["distance"]), 34.0, instant)
+				_rig.call("set_mask", mask)
 
 
 ## Objetivo de la vista general: fijo en la máquina o, si la máquina lo pide (amoladora), un punto de la pose (el
@@ -1032,6 +1056,8 @@ func _angle_text(ang: float) -> String:
 	match str(_trig.get("kind", "")):
 		"broca":
 			return "%s° por labio · punta %s°" % [_es(deg, 1), _es(deg * 2.0, 0)]
+		"punta":
+			return "%s° por lado · punta %s°" % [_es(deg, 1), _es(deg * 2.0, 0)]
 		"fresa":
 			return "incidencia %s°" % _es(deg, 1)
 		"cortacesped":

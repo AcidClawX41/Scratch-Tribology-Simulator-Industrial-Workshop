@@ -14,7 +14,7 @@ const Parts = preload("res://app/taller/sharpen3d/parts.gd")
 const BLADE_SHADER = preload("res://app/taller/sharpen3d/blade.gdshader")
 const BURR_SHADER = preload("res://app/taller/sharpen3d/burr.gdshader")
 
-const KINDS := ["cuchillo", "hacha", "cortacesped", "broca", "fresa"]
+const KINDS := ["cuchillo", "hacha", "cortacesped", "broca", "punta", "fresa"]
 const BLADE_KINDS := ["cuchillo", "hacha", "cortacesped"]
 const CUSTOM_FORMAT := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 
@@ -26,6 +26,7 @@ const DEFAULTS := {
 	"hacha": { "length_mm": 175.0, "width_mm": 95.0, "spine_mm": 28.0 },
 	"cortacesped": { "length_mm": 500.0, "width_mm": 55.0, "spine_mm": 4.0 },
 	"broca": { "length_mm": 133.0, "diameter_mm": 10.0, "flute_mm": 87.0, "flutes": 2 },
+	"punta": { "length_mm": 38.1, "diameter_mm": 3.175 },
 	"fresa": { "length_mm": 83.0, "diameter_mm": 12.0, "flute_mm": 26.0, "flutes": 4 },
 }
 ## Espesor detrás del filo antes del bisel de afilado (mm): dibujo. Cuchillo de cocina 0,35; hacha 0,8; cortacésped:
@@ -50,7 +51,7 @@ static func kind_of(view: Dictionary) -> String:
 ## de la broca o de la incidencia de la fresa con el que se talla la malla.
 static func key_of(view: Dictionary, point_deg: float) -> String:
 	var k := kind_of(view)
-	return "%s|%s|%s|%s|%s|%s|%s" % [k, Parts.num(view, "length_mm", -1.0), Parts.num(view, "width_mm", -1.0),
+	return "%s|%s|%s|%s|%s|%s|%s|%s" % [k, str(view.get("holder", "")), Parts.num(view, "length_mm", -1.0), Parts.num(view, "width_mm", -1.0),
 		Parts.num(view, "diameter_mm", -1.0), Parts.num(view, "spine_mm", -1.0), Parts.num(view, "flutes", -1.0),
 		point_deg if not BLADE_KINDS.has(k) else 0.0]
 
@@ -78,10 +79,14 @@ static func build(parent: Node3D, view: Dictionary, point_deg: float) -> Diction
 			rig = _mower(root, view, mat)
 		"broca":
 			rig = _rotary(root, view, mat, "broca", point_deg)
+		"punta":
+			rig = _needle(root, view, mat, point_deg)
 		"fresa":
 			rig = _rotary(root, view, mat, "fresa", point_deg)
 		_:
 			rig = _knife(root, view, mat)
+	if str(view.get("holder", "")) != "" and not BLADE_KINDS.has(kind):
+		_pin_vise(root, float(rig["radius"]), float(rig["tip_len"]))
 	rig["kind"] = kind
 	rig["root"] = root
 	rig["mat"] = mat
@@ -345,7 +350,7 @@ static func _rotary(root: Node3D, view: Dictionary, mat: ShaderMaterial, kind: S
 ## Vuelve a tallar la punta con otro ángulo (broca: ángulo de punta; fresa: incidencia) sin crear nodos: cambia las
 ## mallas de la herramienta y de su rebaba. Es un cambio de ajuste de la máquina, no de cada fotograma.
 static func retool(rig: Dictionary, view: Dictionary, point_deg: float) -> void:
-	var geo := rotary_geometry(view, str(rig["kind"]), point_deg)
+	var geo := needle_geometry(view, point_deg) if str(rig["kind"]) == "punta" else rotary_geometry(view, str(rig["kind"]), point_deg)
 	(rig["mesh_node"] as MeshInstance3D).mesh = geo["mesh"]
 	(rig["burr"] as MeshInstance3D).mesh = _polyline_tube(geo["edge_lines"], 0.00005)
 	for k in ["tip_len", "slope", "point_deg", "edge_lines", "lip_theta"]:
@@ -480,6 +485,98 @@ static func rotary_geometry(view: Dictionary, kind: String, point_deg: float) ->
 		"edge_lines": lines, "lip_theta": land * TAU / float(flutes) + twist * y0, "single_bevel": false,
 		"section": { "window": maxf(D * 1.6, 0.008) },
 	}
+
+
+## Punta de aguja: la fresa de grabar de un labio. Mango cilíndrico, cono afilado al ángulo incluido y, desde el vértice,
+## media caña (la mitad del cono quitada hasta el eje): el labio es la arista entre el plano y el cono, en +X.
+static func _needle(root: Node3D, view: Dictionary, mat: ShaderMaterial, point_deg: float) -> Dictionary:
+	var geo := needle_geometry(view, point_deg)
+	geo["mesh_node"] = Parts.mesh_node(root, geo["mesh"], mat, Transform3D.IDENTITY, "PuntaDeAguja")
+	geo.erase("mesh")
+	return geo
+
+
+static func needle_geometry(view: Dictionary, point_deg: float) -> Dictionary:
+	var D := dim(view, "punta", "diameter_mm") / 1000.0
+	var Lt := dim(view, "punta", "length_mm") / 1000.0
+	var R := D * 0.5
+	var slope := 1.0 / tan(deg_to_rad(clampf(point_deg, 10.0, 120.0) * 0.5))
+	var r_tip := 0.00004  # planito del vértice (dibujo)
+	var y0 := (R - r_tip) * slope
+	var flat_end := y0 + 1.6 * D  # fin de la media caña; después, la salida de la muela
+	var out_end := flat_end + 1.4 * D
+	var n_th := 72
+	var ys := PackedFloat64Array()
+	for k in 25:
+		ys.append(y0 * float(k) / 24.0)
+	for y: float in [y0 + 0.02 * D, y0 + 0.8 * D, flat_end]:
+		ys.append(y)
+	for k in range(1, 9):
+		ys.append(lerpf(flat_end, out_end, float(k) / 8.0))
+	ys.append_array(PackedFloat64Array([out_end + 0.3 * D, Lt - 0.0004, Lt]))
+	var rings: Array = []
+	for i in ys.size():
+		var y := ys[i]
+		var r := minf(r_tip + y / slope, R) * (0.85 if i == ys.size() - 1 else 1.0)
+		# lo que queda por debajo del eje (z negativa) se quita; en la salida, el plano sube con el arco de la muela
+		var run := clampf((y - flat_end) / (out_end - flat_end), 0.0, 1.0)
+		var floor_z := -r * (1.0 - sqrt(1.0 - run * run)) if y > flat_end else 0.0
+		var ring := PackedVector3Array()
+		for m in n_th:
+			var th := TAU * float(m) / float(n_th)
+			ring.append(Vector3(r * cos(th), y, maxf(r * sin(th), floor_z)))
+		rings.append(ring)
+	var b := MeshArrays.new()
+	var nr := rings.size()
+	for i in nr - 1:
+		for m in n_th:
+			var q: Array = [rings[i][m], rings[i][(m + 1) % n_th], rings[i + 1][(m + 1) % n_th], rings[i + 1][m]]
+			var mid: Vector3 = (q[0] + q[1] + q[2] + q[3]) * 0.25
+			var th := TAU * (float(m) + 0.5) / float(n_th)
+			var on_flat := mid.z < 1e-7 and sin(th) < 0.0 and i < 27
+			var want := Vector3(0.0, 0.0, -1.0) if on_flat else Vector3(cos(th), 0.0, sin(th))
+			var ground := i < 24
+			var base := b.count()
+			for p: Vector3 in q:
+				var nn := want if on_flat else Vector3(p.x, -Vector2(p.x, p.z).length() * (tan(deg_to_rad(point_deg * 0.5)) if ground else 0.0), p.z)
+				if nn.length_squared() < 1e-16:
+					nn = want
+				b.add(p, nn.normalized(), Vector2(Vector2(p.x, p.z).length() / R, 0.0), Vector2(1.0 if ground else 0.0, 2.0 if ground else 0.0),
+					Color(maxf(p.y - y0, 0.0), 0.0, 0.0, 0.0))
+			b.quad(base, base + 1, base + 2, base + 3, want)
+	for end: int in [0, nr - 1]:
+		var cy := Vector3(0.0, ys[end], 0.0)
+		var up := Vector3.DOWN if end == 0 else Vector3.UP
+		var top := b.add(cy, up, Vector2.ZERO, Vector2(0.0, 1.0), Color(ys[end], 0.0, 0.0, 0.0))
+		var first := b.count()
+		for m in n_th:
+			b.add(rings[end][m], up, Vector2.ZERO, Vector2(0.0, 1.0), Color(ys[end], 0.0, 0.0, 0.0))
+		for m in n_th:
+			b.tri(top, first + m, first + (m + 1) % n_th, up)
+	var line := PackedVector3Array()
+	for k in 13:
+		var yy := y0 * float(k) / 12.0
+		line.append(Vector3(r_tip + yy / slope, yy, 0.0))
+	return {
+		"mesh": b.commit(), "length": Lt, "radius": R, "flutes": 1, "tip_len": y0, "slope": slope, "point_deg": point_deg,
+		"edge_lines": [line], "lip_theta": 0.0, "single_bevel": false, "section": { "window": maxf(y0 * 2.2, 0.008) },
+	}
+
+
+## Portabrocas de mano (pin vise): boquilla cónica que muerde el mango, cuerpo moleteado y pomo giratorio detrás.
+static func _pin_vise(root: Node3D, r_tool: float, tip_len: float) -> void:
+	var steel := Parts.mat(Color("#B9BDC2"), 0.9, 0.28)
+	var dark := Parts.mat(Color("#33363B"), 0.7, 0.4)
+	var y0 := tip_len + maxf(r_tool * 9.0, 0.012)
+	var holder := Parts.node(root, "Portabrocas")
+	var nose := PackedVector2Array([Vector2(y0, 0.0), Vector2(y0, r_tool + 0.0006), Vector2(y0 + 0.007, 0.0036), Vector2(y0 + 0.012, 0.0040),
+		Vector2(y0 + 0.012, 0.0)])
+	var to_y := Transform3D(Parts.basis_x(Vector3.UP), Vector3.ZERO)
+	Parts.mesh_node(holder, Parts.revolve(nose, 40), steel, to_y, "Boquilla")
+	Parts.mesh_node(holder, Parts.knurled(y0 + 0.012, y0 + 0.030, 0.0042, 0.00012), steel, Transform3D.IDENTITY, "Tuerca")
+	Parts.rod(holder, Vector3(0.0, y0 + 0.030, 0.0), Vector3(0.0, y0 + 0.075, 0.0), 0.0036, dark, 32, "Cuerpo")
+	Parts.mesh_node(holder, Parts.knurled(y0 + 0.036, y0 + 0.070, 0.0040, 0.00012), dark, Transform3D.IDENTITY, "Agarre")
+	Parts.rod(holder, Vector3(0.0, y0 + 0.075, 0.0), Vector3(0.0, y0 + 0.083, 0.0), 0.0052, steel, 32, "Pomo")
 
 
 # ───────────────────────────── utilidades de malla ─────────────────────────────

@@ -82,7 +82,7 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: godot
         run: |
-          pip install --quiet "gdtoolkit==4.*"
+          pip install --quiet "gdtoolkit==4.5.0"
           gdlint --version
           gdlint .
 

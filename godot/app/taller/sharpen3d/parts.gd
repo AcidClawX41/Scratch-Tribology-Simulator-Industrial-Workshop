@@ -181,3 +181,32 @@ static func wheel_material(w: Dictionary, kind: int, radius_m: float, width_m: f
 	m.set_shader_parameter("label_mm", radius_m * 1000.0 * 0.45 if kind == 0 else 0.0)
 	m.set_shader_parameter("wet", 1.0 if bool(w.get("wet", false)) else 0.0)
 	return m
+
+
+## Cilindro moleteado alrededor de Y: puntas de diamante de alto `bump` (dibujo).
+static func knurled(y0: float, y1: float, r: float, bump: float) -> ArrayMesh:
+	var b := Shapes.Builder.new()
+	var cols := 72
+	var rows := maxi(int((y1 - y0) / 0.0014), 3)
+	var at := func(i: int, j: int) -> Vector3:
+		var a := TAU * float(j) / float(cols)
+		var rr := r - (bump if (i + j) % 2 == 0 else 0.0) - (0.0006 if i == 0 or i == rows else 0.0)
+		return Vector3(rr * cos(a), lerpf(y0, y1, float(i) / float(rows)), rr * sin(a))
+	for i in rows:
+		for j in cols:
+			var p: Vector3 = at.call(i, j)
+			var q: Vector3 = at.call(i, j + 1)
+			var u: Vector3 = at.call(i + 1, j)
+			var w: Vector3 = at.call(i + 1, j + 1)
+			var tris := [[p, q, u], [q, w, u]] if (i + j) % 2 == 0 else [[p, q, w], [p, w, u]]
+			for t: Array in tris:
+				var n: Vector3 = ((t[1] as Vector3) - (t[0] as Vector3)).cross((t[2] as Vector3) - (t[0] as Vector3)).normalized()
+				if n.dot(Vector3(t[0].x, 0.0, t[0].z)) < 0.0:
+					n = -n
+				b.add_tri(b.add(t[0], n), b.add(t[1], n), b.add(t[2], n))
+	for i: int in [0, rows]:
+		var n2 := Vector3.DOWN if i == 0 else Vector3.UP
+		var c := b.add(Vector3(0.0, y0 if i == 0 else y1, 0.0), n2)
+		for j in cols:
+			b.add_tri(c, b.add(at.call(i, j), n2), b.add(at.call(i, j + 1), n2))
+	return b.commit()

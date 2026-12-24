@@ -405,13 +405,13 @@ los construye desde `sharpening_machines.gd` y `sharpening_sim.gd`.
   - `wet`: bool.
   - `width_mm` puede ser `null`: la escena lee entonces el ancho de cada muela.
 - **`set_tool(view)`:**
-  - `kind`: `"cuchillo" | "hacha" | "cortacesped" | "broca" | "fresa"`;
-  - `length_mm`, `width_mm` o `diameter_mm`, `spine_mm`, `flutes` (opcional);
+  - `kind`: `"cuchillo" | "hacha" | "cortacesped" | "broca" | "punta" | "fresa"` (`punta`: punta de aguja de media caña);
+  - `length_mm`, `width_mm` o `diameter_mm`, `spine_mm`, `flutes` (opcional), `holder` (`"portabrocas"`: el de mano, en lo muy fino);
   - `steel_id`;
   - `quench_pot`: bool, dibuja el baño de enfriamiento.
   - Una herramienta que no va en esa máquina se queda en la mesa, e `info().compatible` vale `false`.
 - **`set_state(view)`**, en cada fotograma (se aplica en `advance(delta)`):
-  - `angle_deg`: por lado en el cuchillo y el hacha, total en el cortacésped, de punta en la broca e incidencia
+  - `angle_deg`: por lado en el cuchillo y el hacha, total en el cortacésped, de punta (incluido) en la broca y la punta de aguja e incidencia
     primaria en la fresa;
   - `force_n`, `contact`: bool, `contact_pos` (0–1 a lo largo del filo), `wheel` (qué muela toca);
   - `edge_temp_c`: `PackedFloat32Array` a lo largo del filo, `max_temp_c` y `edge_peak_c` (el pico alcanzado, que
@@ -419,7 +419,10 @@ los construye desde `sharpening_machines.gd` y `sharpening_sim.gd`.
   - opcionales: `temp_field` (`{ u_count, d_mm, temps, peaks }`, el campo de temperatura del filo hacia el lomo) y
     `tint_depth_mm`;
   - `sparks`: `{ rate, color, length_mm }` (de `sparks.gd`; solo en seco);
-  - `water`: bool, `rpm_actual`, `burr`: 0–1.
+  - `water`: bool, `rpm_actual`, `burr`: 0–1;
+  - solo con la MR-13B (de `mr13b.gd` `view_state()`; opcionales): `station` (`"mesa" | "alinear" | "punta" | "alma"`),
+    `dial` (mm), `pin` (`"4-5" | "3-4" | "3" | "1-2"`), `power` (bool), `collet_mm` y `bracket_deg` (lo que marca la escala,
+    que puede no ser todavía el ángulo de la broca).
 - **Vistas:** `set_view("general" | "filo" | "seccion", instant := false)`. La sección va a escala, con el ángulo y
   el ancho del bisel.
 - **Otras funciones:**
@@ -428,6 +431,9 @@ los construye desde `sharpening_machines.gd` y `sharpening_sim.gd`.
   - `info()`: estado de la escena, con `compatible` y `contact`;
   - `contact_point()`: el punto de contacto en 3D, que es el `tool_pos` del sonido.
 - **Colores de revenido:** los calcula el core (`edge_thermal.gd`); la escena solo los pinta.
+- **Vistas propias de una máquina:** `has_view(nombre)` dice si existe; la MR-13B tiene `pinzas`, `alineador`, `angulo`,
+  `interruptor` y `alma`.
+- **`sound_idle`** en la instantánea de `sharpening_sim.gd`: el sonido de la máquina girando sin programa en marcha.
 - **Sonido de la afiladora** (`MachineSound.frame()` con `process: "sharpener"`):
   - `machine_kind`: `"banco" | "humeda_lenta" | "afilabrocas" | "afilafresas"`, más `stone_rpm` y `grind_kind`
     cuando la combinada trabaja en su piedra húmeda; en la piedra hay que pasar `vc`;

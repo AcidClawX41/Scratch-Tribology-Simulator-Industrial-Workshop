@@ -46,7 +46,11 @@ const SRC_TEAG := "Einhell TE-AG 125 CE (art. 44.308.60), manual original (I.-Nr
 const SRC_TCAG := "Einhell, ficha web de la TC-AG 125/850: 850 W, 12 000 min⁻¹, disco de 125 mm, 1,75 kg, sin disco"
 const SRC_MR13A := "MRCM (Zhejiang Meiri), ficha de la MR-13A: Φ3–13 (15) mm, punta de 95° (90°) a 135°, 220 V, 120 W, 4400 rpm, muela de CBN (para HSS), 11 pinzas, 10 kg. VEVOR la vende con 4500 rpm y 120 W (y muela SDC opcional para metal duro)"
 const SRC_MR13A_WHEEL := "Muelas de recambio para MR-13A, MR-X3 y afines (anuncios de CPTRMCY y MRCM en Amazon): Ø78 × 10 mm, agujero de 12,7 mm, grano 230; CBN para HSS y SDC (diamante) para metal duro (vía buscador)"
+const SRC_MR13B := "Manual de la afiladora de brocas MR-13B («13B Bit Grinder Manual», VEVOR; también el de la ficha de Lowe's): Φ3–Φ13 mm (el texto admite 2–13 (15) mm), punta de 100° (95°) a 135°, 220 V 50/60 Hz, 120 W, 4400 rpm, muela de CBN para HSS de serie y SD (diamante) para metal duro, 11 pinzas ER20 de Φ3 a Φ13 (Φ3,5, 4,5 y 5,5 opcionales), portapinzas ER20, 32 × 18 × 19 cm, 10 kg"
+const SRC_LAYOUT_MR13B := "Fotos del anuncio de la máquina (SucceBuy / VEVOR MR-13B) y dibujo de piezas del manual: ajuste «WEB DIAMETER» a la izquierda, tapa curva en el centro, puerto «GRIND POINT ANGLE» delante y puerto de afinar el alma arriba, a la derecha; las cotas interiores son de dibujo"
 const SRC_MRX3 := "MRCM, ficha de la MR-X3: Φ4–14 mm, 220 V / 160 W, 4400 rpm, ángulo de 0–5°, muela SDC (metal duro) de serie y CBN (HSS) opcional, 6 pinzas, fresas de 2, 3 y 4 labios, 14 kg"
+const SRC_TORMEK_DF250 := "Tormek, DF-250 Diamond Wheel Fine: muela de acero con diamante de grano 600, 250 × 50 mm, para acero, cerámica y metal duro; se usa con agua y anticorrosivo ACC (10 ml por 250 ml) (vía buscador)"
+const SRC_NEEDLE_HAND := "ESTIMACIÓN de taller a partir de GIA, «Bench Tip: How to Sharpen a Drill Bit» (broca fina en un portabrocas de mano, apoyada, con abrasivo fino y toques cortos) y del foro Ganoksin (portabrocas de mano, piedra dura o lima fina de diamante y lupa)"
 const SRC_TORMEK_T8 := "Tormek, ficha de la T-8 Original: motor industrial monofásico de 200 W (entrada) para uso continuo; muela SG-250 de óxido de aluminio de Ø250 × 50 mm a 100 rpm (220 a ≈1000 con el SP-650); rueda de cuero LA-220 de Ø220 × 31 mm con pasta PA-70; 14,8 kg; versiones de 230 V y 115 V"
 const SRC_NPS := "Naval Postgraduate School, «Safety Gram: pedestal / bench grinder» (resumen de 29 CFR 1910.215 y ANSI B7.1): apoyo a ≤ 1/8″, ponerse a un lado al arrancar, mover la pieza por toda la cara de la muela, enfriar en agua las herramientas templadas pequeñas (las brocas no, se agrietan), no amolar con el costado de la muela"
 const SRC_PFERD_LAMINAS := "PFERD POLIFAN PFF 125 A PSF STEELOX (disco de láminas de corindón P40–P120, EN 13743, máx. 12 200 rpm en 125 mm), abrasives.gd"
@@ -454,6 +458,51 @@ const MACHINES := {
 		},
 		"source": SRC_MR13A + ". " + SRC_MR13A_WHEEL, "quality": "primary",
 	},
+	"mrcm_mr_13b": {
+		"id": "mrcm_mr_13b", "name": "MR-13B (afiladora de brocas)", "brand": "VEVOR / SucceBuy", "model": "MR-13B",
+		"kind": "afiladora_brocas", "market": "220 V", "mains_hz": 50.0,
+		"motor": {
+			"type": "universal",
+			"input_w": { "value": 120.0, "source": SRC_MR13B, "quality": "primary" },
+			"rpm_no_load": { "value": 4400.0, "min": 4400.0, "max": 4400.0, "source": SRC_MR13B, "quality": "primary" },
+		},
+		"wheels": [
+			{
+				"id": "cbn", "role": "afilado", "abrasive_id": "cbn", "abrasive_quality": "primary",
+				"position": "disco", "mounted": true,
+				"abrasive_note": "CBN para acero rápido (HSS), la de serie",
+				"grit": "230", "grit_system": "", "grit_number": 230,
+				"diameter_mm": 78.0, "diameter_min_mm": null, "width_mm": 10.0, "bore_mm": 12.7,
+				"rpm": 4400.0, "speed_ms": null, "max_rpm": null, "wet": false, "honing": false,
+				"source": SRC_MR13B + ". " + SRC_MR13A_WHEEL, "quality": "secondary",
+			},
+			{
+				"id": "sdc", "role": "afilado", "abrasive_id": "diamante", "abrasive_quality": "primary",
+				"position": "disco", "mounted": false,
+				"abrasive_note": "SDC 230 (diamante) solo para brocas de metal duro",
+				"grit": "230", "grit_system": "", "grit_number": 230,
+				"diameter_mm": 78.0, "diameter_min_mm": null, "width_mm": 10.0, "bore_mm": 12.7,
+				"rpm": 4400.0, "speed_ms": null, "max_rpm": null, "wet": false, "honing": false,
+				"source": SRC_MR13B + ". " + SRC_MR13A_WHEEL, "quality": "secondary",
+			},
+		],
+		"point_deg": { "min": 95.0, "max": 135.0, "source": SRC_MR13B, "quality": "primary" },
+		"range_mm": { "min": 3.0, "max": 13.0, "source": SRC_MR13B, "quality": "primary" },
+		"rest_gap_max_mm": null,
+		"layout": { "source": SRC_LAYOUT_MR13B, "quality": "secondary" },
+		"water_trough": false, "quench_pot": false,
+		"noise": null,
+		"weight_kg": { "value": 10.0, "source": SRC_MR13B, "quality": "primary" },
+		"accessories": ["11 pinzas ER20 de Φ3 a Φ13", "portapinzas ER20", "llaves Allen de 2,5 y 4 mm"],
+		"for_tools": {
+			"cuchillo": { "fit": "no", "why": "Solo afila brocas: para cuchillos y navajas, una muela lenta en agua.", "source": SRC_MR13B },
+			"broca": { "fit": "ideal", "why": "Brocas de Φ3 a Φ13 con punta de 95–135°: la pinza las centra, los dos labios salen iguales y además afina el alma (punta partida).", "source": SRC_MR13B },
+			"fresa": { "fit": "no", "why": "El manual solo describe el afilado de brocas.", "source": SRC_MR13B },
+			"hacha": { "fit": "no", "why": "Solo afila brocas.", "source": SRC_MR13B },
+			"cortacesped": { "fit": "no", "why": "Solo afila brocas.", "source": SRC_MR13B },
+		},
+		"source": SRC_MR13B + ". " + SRC_MR13A_WHEEL, "quality": "primary",
+	},
 	"mrcm_mr_x3": {
 		"id": "mrcm_mr_x3", "name": "MRCM MR-X3 (afiladora de fresas)", "brand": "MRCM", "model": "MR-X3",
 		"kind": "afiladora_fresas", "market": "220 V", "mains_hz": 50.0,
@@ -518,6 +567,15 @@ const MACHINES := {
 				"source": SRC_TORMEK_T8 + ". " + Sharpening.SRC_TORMEK_SG, "quality": "primary",
 			},
 			{
+				"id": "df250", "role": "metal_duro", "abrasive_id": "diamante", "abrasive_quality": "primary",
+				"position": "piedra", "mounted": false,
+				"abrasive_note": "DF-250, muela plana de diamante fino que se monta en lugar de la piedra; en agua con el anticorrosivo ACC (10 ml por 250 ml)",
+				"grit": "600", "grit_system": "fepa_f", "grit_number": 600,
+				"diameter_mm": 250.0, "diameter_min_mm": null, "width_mm": 50.0, "bore_mm": 12.0,
+				"rpm": 100.0, "speed_ms": null, "max_rpm": null, "wet": true, "honing": false,
+				"source": SRC_TORMEK_DF250, "quality": "secondary",
+			},
+			{
 				"id": "la220", "role": "asentado", "abrasive_id": "", "abrasive_quality": "primary",
 				"position": "cuero", "mounted": true,
 				"abrasive_note": "rueda de cuero LA-220 con pasta PA-70; siempre girando alejándose del filo",
@@ -537,6 +595,7 @@ const MACHINES := {
 			"cuchillo": { "fit": "ideal", "why": "La referencia: 1,3 m/s en agua, sin riesgo de destemplar (Tormek); filo de ≈0,35 µm con piedra y cuero (Verhoeven 2004).", "source": SRC_TORMEK_T8 + "; " + Sharpening.SRC_VERHOEVEN },
 			"broca": { "fit": "con_cuidado", "why": "Necesita la plantilla de brocas, que no viene con la máquina.", "source": SRC_TORMEK_T8 },
 			"fresa": { "fit": "no", "why": "Hace falta una afiladora universal o una de fresas.", "source": SRC_TC9524_MILL },
+			"punta": { "fit": "con_cuidado", "why": "Muela lenta y en agua: la punta fina no se quema, pero se sujeta a mano en un portabrocas pequeño y se parte si aprietas.", "source": SRC_NEEDLE_HAND },
 			"hacha": { "fit": "ideal", "why": "Muela húmeda, como recomienda Gränsfors.", "source": SRC_GRANSFORS },
 			"cortacesped": { "fit": "con_cuidado", "why": "Lenta para un filo grueso de acero dulce.", "source": SRC_TOROBLADE },
 		},
@@ -595,6 +654,10 @@ static func wheel_speed(machine_id: String, wheel_ref: Variant = 0, rpm: float =
 	}
 
 
+## Una punta de aguja en las máquinas que no la nombran en for_tools.
+const NEEDLE_NO := { "fit": "no", "why": "Demasiado bruta para una punta de aguja: la quema o la parte antes de que la notes. Usa una muela lenta en agua o una piedra fina a mano.", "source": SRC_NEEDLE_HAND }
+
+
 ## Para qué sirve la máquina con una herramienta (cuchillo, broca, fresa, hacha, cortacesped): { fit, why, source }.
 ## steel_id (opcional) añade si el abrasivo de serie vale para ese material (nunca diamante para acero).
 static func suitability(machine_id: String, tool_kind: String, steel_id: String = "") -> Dictionary:
@@ -602,7 +665,8 @@ static func suitability(machine_id: String, tool_kind: String, steel_id: String 
 	if m.is_empty():
 		return { "fit": "no", "why": "Máquina desconocida.", "source": "", "abrasive_ok": false }
 	var ft: Dictionary = m["for_tools"]
-	var out: Dictionary = (ft.get(tool_kind, { "fit": "no", "why": "Sin datos para esa herramienta.", "source": "" }) as Dictionary).duplicate()
+	var none := NEEDLE_NO if tool_kind == "punta" else { "fit": "no", "why": "Sin datos para esa herramienta.", "source": "" }
+	var out: Dictionary = (ft.get(tool_kind, none) as Dictionary).duplicate()
 	var ok_wheels: Array = []
 	var bad: Array = []
 	for w in m["wheels"]:

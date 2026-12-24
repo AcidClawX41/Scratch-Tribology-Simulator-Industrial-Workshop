@@ -47,7 +47,9 @@ const AMBIENT_C := Heat.AMBIENT_C
 ## Puntos de la gráfica de temperatura: al llenarse, se juntan de dos en dos (el máximo de cada par).
 const HISTORY_MAX := 4096
 
-const TOOL_KINDS := ["cuchillo", "broca", "fresa", "hacha", "cortacesped"]
+const TOOL_KINDS := ["cuchillo", "broca", "punta", "fresa", "hacha", "cortacesped"]
+## Herramientas de punta, que se apoyan quietas en la muela (sin barrer un filo).
+const POINT_KINDS := ["broca", "punta", "fresa"]
 ## Herramientas: nombre, secciones térmicas a lo largo del filo, materiales que se ofrecen y el de partida. La fresa no
 ## tiene perfil térmico en la especificación (§7.1): no se calcula su temperatura.
 const KINDS := {
@@ -55,6 +57,7 @@ const KINDS := {
 	"hacha": { "name": "Hacha", "sections": 12, "materials": ["1095", "x50crmov15", "14c28n"], "steel": "1095", "edge": true },
 	"cortacesped": { "name": "Cuchilla de cortacésped", "sections": 12, "materials": ["acero"], "steel": "acero", "edge": true },
 	"broca": { "name": "Broca", "sections": 2, "materials": ["m2", "1095", "metal_duro"], "steel": "m2", "edge": false },
+	"punta": { "name": "Punta de aguja", "sections": 1, "materials": ["m2", "metal_duro"], "steel": "m2", "edge": false },
 	"fresa": { "name": "Fresa", "sections": 0, "materials": ["m2", "metal_duro"], "steel": "m2", "edge": false },
 }
 ## Acero de la cuchilla de cortacésped. Honda: son de acero dulce y se estropean si se calientan. No hay ficha del
@@ -76,6 +79,17 @@ const CONTACT_LEN_FALLBACK := {
 	"banco_lenta": { "value": 16.0, "source": "ESTIMACIÓN: VEVOR no da el ancho de la muela de la MD150-4; se toma el de la muela de 150 mm de Einhell (16 mm), como en el caso de referencia", "quality": "estimate" },
 	"amoladora": { "value": 20.0, "source": "ESTIMACIÓN: franja del disco apoyada en el bisel, la de los casos de referencia (el disco de láminas no tiene ancho publicado)", "quality": "estimate" },
 }
+
+## Punta de aguja: la fresa de grabar de un solo labio, con el mango de 1/8" (3,175 mm) de los minitaladros y la punta
+## cónica. Ángulo incluido, del catálogo; media caña (el cono cortado por la mitad), geometría de la herramienta.
+const SRC_NEEDLE := "Harvey Tool, «Engraving Cutters – Tip Radius» (mango de 1/8\", ángulos incluidos de 30° —15° por lado—, punta de media caña)"
+## Fracción de la sección que ocupa el metal en la media caña: la mitad del cono.
+const NEEDLE_FILL := 0.5
+## Largo total de una broca corta DIN 338 por diámetro (mm): solo para dibujarla con sus proporciones.
+const DRILL_LENGTHS := [[1.0, 34.0], [2.0, 49.0], [3.0, 61.0], [4.0, 75.0], [5.0, 86.0], [6.0, 93.0], [8.0, 117.0], [10.0, 133.0], [13.0, 151.0], [16.0, 178.0], [20.0, 205.0]]
+## Hasta qué diámetro se dibuja con portabrocas de mano (dibujo).
+const HOLDER_MAX_MM := 3.5
+const SRC_DRILL_LENGTHS := "DIN 338, largo total de la serie corta (catálogos de fabricantes)"
 
 ## Geometría de partida de cada herramienta (el usuario la cambia). Lo que no tiene fuente es un punto de partida
 ## para el ensayo, no un dato: se marca como estimación.
@@ -102,6 +116,11 @@ const TOOL_DEFAULTS := {
 		"steel_id": "m2", "diameter_mm": 8.0, "lip_diff_mm": 0.0, "feed_mm_rev": 0.1, "work_material": "acero", "wear_um": 100.0,
 		"source": "Punta e incidencia de sharpening.gd (TC 9-524, Nachi); avance de grinding.gd; desgaste a quitar, a elegir",
 		"quality": "estimate",
+	},
+	"punta": {
+		"steel_id": "m2", "diameter_mm": 3.175, "point_deg": 30.0, "wear_um": 40.0,
+		"source": SRC_NEEDLE + "; desgaste a quitar, a elegir",
+		"quality": "secondary",
 	},
 	"fresa": {
 		"steel_id": "m2", "diameter_mm": 10.0, "teeth": 4, "work_material": "acero",
@@ -138,7 +157,7 @@ const MACHINE_GROUPS := [
 	{ "id": "einhell", "name": "Einhell (banco, combinada y en húmedo)", "machines": ["einhell_tc_bg_150", "einhell_tc_wd_200_150", "einhell_tc_wg_200"] },
 	{ "id": "vevor", "name": "VEVOR", "machines": ["vevor_md150g_450", "vevor_md150_4", "vevor_scm8082"] },
 	{ "id": "amoladoras", "name": "Amoladoras (Einhell)", "machines": ["einhell_te_ag_125_ce", "einhell_tc_ag_125_850"] },
-	{ "id": "afiladoras", "name": "Afiladoras de brocas y fresas (MRCM)", "machines": ["mrcm_mr_13a", "mrcm_mr_x3"] },
+	{ "id": "afiladoras", "name": "Afiladoras de brocas y fresas", "machines": ["mrcm_mr_13b", "mrcm_mr_13a", "mrcm_mr_x3"] },
 	{ "id": "referencia", "name": "Referencia", "machines": ["tormek_t8"] },
 ]
 
@@ -381,11 +400,11 @@ static func default_hand(machine_kind: String, tool_kind: String) -> Dictionary:
 		key = "amoladora"
 	elif machine_kind in ["afiladora_brocas", "afiladora_fresas"]:
 		key = "afiladora"
-	elif tool_kind == "broca":
+	elif tool_kind in ["broca", "punta"]:
 		key = "broca"
 	var h: Dictionary = HAND_BASE.duplicate()
 	h.merge(HAND_DEFAULTS[key], true)
-	if tool_kind in ["broca", "fresa"]:
+	if tool_kind in POINT_KINDS:
 		h["motion"] = "quieto"
 	return h
 
@@ -528,6 +547,10 @@ func _normalize_tool(t: Dictionary) -> Dictionary:
 			out["lip_diff_mm"] = clampf(Heat.input_num(out, "lip_diff_mm", 0.0), 0.0, 2.0)
 			out["feed_mm_rev"] = clampf(Heat.input_num(out, "feed_mm_rev", 0.1), 0.0, 1.0)
 			out["wear_um"] = clampf(Heat.input_num(out, "wear_um", 100.0), 1.0, 5000.0)
+		"punta":
+			out["diameter_mm"] = clampf(Heat.input_num(out, "diameter_mm", 3.175), 1.0, 8.0)
+			out["point_deg"] = clampf(Heat.input_num(out, "point_deg", 30.0), 15.0, 90.0)
+			out["wear_um"] = clampf(Heat.input_num(out, "wear_um", 40.0), 1.0, 1000.0)
 		"fresa":
 			out["diameter_mm"] = clampf(Heat.input_num(out, "diameter_mm", 10.0), 1.0, 200.0)
 			var ma := Sharpening.mill_angles({ "work_material": out.get("work_material", "acero"), "diameter_mm": out["diameter_mm"] })
@@ -551,7 +574,7 @@ func _normalize_hand(h: Dictionary, machine_kind: String, tool_kind: String, too
 	out.merge(h, true)
 	out["force_n"] = clampf(Heat.input_num(out, "force_n", 10.0), 0.0, 200.0)
 	out["motion"] = str(out.get("motion", "barrido")) if str(out.get("motion", "")) in ["barrido", "quieto"] else "barrido"
-	if tool_kind in ["broca", "fresa"]:
+	if tool_kind in POINT_KINDS:
 		out["motion"] = "quieto"
 	out["sweep_mm_s"] = clampf(Heat.input_num(out, "sweep_mm_s", 25.0), 1.0, 500.0)
 	out["hold_s"] = clampf(Heat.input_num(out, "hold_s", 1.0), 0.02, 120.0)
@@ -614,6 +637,11 @@ func _rebuild(new_blade: bool) -> void:
 				_profile = ET.drill_profile({ "diameter_mm": tool["diameter_mm"], "point_deg": tool["point_deg"] })
 			_area = float(_profile["heated_area_mm2"])
 			_contact = { "area_mm2": _area, "contact_len_mm": 0.0, "source": str(_profile["source"]), "quality": "estimate" }
+		"punta":
+			if new_blade or _profile.is_empty():
+				_profile = ET.drill_profile({ "diameter_mm": tool["diameter_mm"], "point_deg": tool["point_deg"], "fill": NEEDLE_FILL })
+			_area = float(_profile["heated_area_mm2"])
+			_contact = { "area_mm2": _area, "contact_len_mm": 0.0, "source": SRC_NEEDLE + "; " + str(_profile["source"]), "quality": "estimate" }
 		_:
 			_profile = {}
 			_area = float(Sharpening.NOMINAL_OPERATION["contact_area_mm2"]["value"])
@@ -652,7 +680,7 @@ func _new_sections(info: Dictionary) -> void:
 		n = int(tool.get("teeth", 4))
 	for i in n:
 		var sec := _Sec.new()
-		if _kind in ["broca", "fresa"]:
+		if _kind in POINT_KINDS:
 			sec.z_mm = float(i)
 		else:
 			sec.z_mm = (float(i) + 0.5) * _edge_len / float(n)
@@ -732,7 +760,7 @@ func _generic_machine() -> String:
 func _recommend() -> void:
 	var tool: Dictionary = _setup["tool"]
 	var t := {
-		"kind": "cuchillo" if _kind in ["hacha", "cortacesped"] else _kind, "steel_id": _steel,
+		"kind": "cuchillo" if _kind in ["hacha", "cortacesped"] else ("fresa" if _kind == "punta" else _kind), "steel_id": _steel,
 		"style": tool.get("style", "occidental"), "use": "hacha" if _kind == "hacha" else tool.get("use", "cocina"),
 		"work_material": tool.get("work_material", "acero"), "diameter_mm": tool.get("diameter_mm", 0.0),
 		"thickness_mm": tool.get("thickness_mm", 0.0),
@@ -788,6 +816,8 @@ func start() -> void:
 		match _kind:
 			"broca":
 				side = p % 2
+			"punta":
+				side = 0
 			"fresa":
 				side = p % maxi(1, _secs.size())
 			_:
@@ -815,7 +845,7 @@ func start() -> void:
 func _plan(hand: Dictionary) -> Dictionary:
 	var n_on := 1
 	var t_pass := 0.0
-	if _kind in ["broca", "fresa"] or str(hand["motion"]) == "quieto":
+	if _kind in POINT_KINDS or str(hand["motion"]) == "quieto":
 		n_on = maxi(1, int(round(float(hand["hold_s"]) / DT)))
 		t_pass = float(n_on) * DT
 	else:
@@ -996,7 +1026,7 @@ func _advance_section(i: int) -> void:
 	var et: ET = sec.et
 	var fmax := -INF
 	var half := 0.5 * _contact_len
-	var tool_flank := _kind in ["broca", "fresa"]
+	var tool_flank := _kind in POINT_KINDS
 	for k in range(_fk0, _fk1):
 		var p := k / _n_per
 		var j := k - p * _n_per
@@ -1222,7 +1252,7 @@ func _hand_now() -> Dictionary:
 	var j := _k - p * _n_per
 	var touching := j < _n_on
 	var pos := 0.5
-	if _kind in ["broca", "fresa"]:
+	if _kind in POINT_KINDS:
 		pos = float(_pass_side[p]) / float(maxi(1, _secs.size() - 1)) if _secs.size() > 1 else 0.5
 	elif _motion == "quieto":
 		pos = float(_prog.get("contact_at", 0.5))
@@ -1263,7 +1293,7 @@ func snapshot() -> Dictionary:
 	var edge_now := cur_max if cur_max > -INF else AMBIENT_C
 	var bevel := bevel_state()
 	var sparks := _sparks(g, touching)
-	var angle := float(now["beta"]) if edge else (float(tool.get("point_deg", 118.0)) / 2.0 if _kind == "broca" else float(tool.get("primary_deg", 7.0)))
+	var angle := float(now["beta"]) if edge else (float(tool.get("point_deg", 118.0)) if _kind in ["broca", "punta"] else float(tool.get("primary_deg", 7.0)))
 	var dipped := _running and not _paused and not bool(now["touching"]) and _dip and _k < _k_end
 	var state3d := {
 		"angle_deg": angle,
@@ -1309,7 +1339,7 @@ func snapshot() -> Dictionary:
 		"softened_width_mm": hs.get("softened_width_mm", 0.0), "t_over_temper_s": hs.get("t_over_temper_s", -1.0),
 		"t_loss_1hrc_s": hs.get("t_loss_1hrc_s", -1.0), "max_loss_hrc": comb.get("max_loss_hrc", 0.0),
 		"bevel": bevel, "burr": bevel["burr"], "section_burr": burrs, "section_sharp": sharps,
-		"sparks": sparks, "sound": _sound(touching),
+		"sparks": sparks, "sound": _sound(touching), "sound_idle": _sound_of(_idle),
 		"warnings": warnings(),
 		"state3d": state3d,
 		"section": section_view(int(comb.get("hottest_section", 0)) if not comb.is_empty() else 0),
@@ -1367,7 +1397,7 @@ func bevel_state() -> Dictionary:
 				var done_d := (sec.depth_a if use_a else 0.0) + (sec.depth_b if use_b else 0.0)
 				var need := done_d + left * (float(int(use_a)) + float(int(use_b)))
 				prog = clampf(done_d / need, 0.0, 1.0) if need > 0.0 and is_finite(need) else 0.0
-		elif _kind == "broca":
+		elif _kind in ["broca", "punta"]:
 			var wear := float(tool.get("wear_um", 0.0)) * 1e-3
 			prog = clampf(sec.depth_a / wear, 0.0, 1.0) if wear > 0.0 else 0.0
 			if prog >= 1.0:
@@ -1492,7 +1522,16 @@ func sound_input() -> Dictionary:
 func _sound(touching: bool) -> Dictionary:
 	if not _running:
 		return {}
-	var g: Dictionary = _cold if touching else _idle
+	var inp := _sound_of(_cold if touching else _idle)
+	if inp.is_empty():
+		return {}
+	if _paused:
+		inp["pc_kw"] = 0.0
+	return inp
+
+
+## El sonido de la máquina girando con ese amolado (la que está encendida sin programa —la MR-13B— usa el de _idle).
+func _sound_of(g: Dictionary) -> Dictionary:
 	var inp: Dictionary = (g["sound"] as Dictionary).duplicate()
 	if inp.is_empty():
 		return {}
@@ -1500,8 +1539,6 @@ func _sound(touching: bool) -> Dictionary:
 	var wd: Variant = _wheel.get("disc_id")
 	if wd != null:
 		inp["disc_id"] = wd
-	if _paused:
-		inp["pc_kw"] = 0.0
 	return inp
 
 
@@ -1510,15 +1547,29 @@ func view_machine() -> Dictionary:
 	return Machines.view(str(_setup["machine_id"]), str(_wheel["id"]), float(_setup["diameter_mm"]))
 
 
+## Largo total de la broca de ese diámetro (DIN 338, interpolado): solo para el dibujo.
+static func drill_length_mm(d: float) -> float:
+	var rows: Array = DRILL_LENGTHS
+	for i in range(1, rows.size()):
+		if d <= float(rows[i][0]):
+			return lerpf(float(rows[i - 1][1]), float(rows[i][1]), clampf(inverse_lerp(float(rows[i - 1][0]), float(rows[i][0]), d), 0.0, 1.0))
+	return float(rows[rows.size() - 1][1])
+
+
 ## Diccionario de set_tool(view): { kind, steel_id, length_mm, width_mm o diameter_mm, spine_mm, … }.
 func view_tool() -> Dictionary:
 	var tool: Dictionary = _setup["tool"]
 	var out := { "kind": _kind, "steel_id": _steel }
 	match _kind:
-		"broca", "fresa":
+		"broca", "punta", "fresa":
 			out["diameter_mm"] = tool["diameter_mm"]
 			if _kind == "broca":
+				out["length_mm"] = drill_length_mm(float(tool["diameter_mm"]))
+			if _kind != "fresa":
 				out["point_deg"] = tool["point_deg"]
+				# lo muy fino, a mano, se sujeta con un portabrocas pequeño
+				if str(_machine["kind"]) != "afiladora_brocas" and float(tool["diameter_mm"]) <= HOLDER_MAX_MM:
+					out["holder"] = "portabrocas"
 			else:
 				out["teeth"] = tool["teeth"]
 		_:

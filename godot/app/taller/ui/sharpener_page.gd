@@ -27,16 +27,27 @@ const SharpenView = preload("res://app/taller/ui/sharpen_view.gd")
 const SharpenChart = preload("res://app/taller/ui/sharpen_chart.gd")
 const SharpenRunner = preload("res://app/taller/ui/sharpen_runner.gd")
 
+const Guide = preload("res://core/taller/sharpening_guide.gd")
+const Mr13b = preload("res://core/taller/mr13b.gd")
+const Tutorial = preload("res://app/taller/ui/sharpen_tutorial.gd")
+const Mr13bCard = preload("res://app/taller/ui/mr13b_card.gd")
+const GuideOverlay = preload("res://app/common/guide_overlay.gd")
+const Ui = preload("res://app/common/ui.gd")
+
 const SCENE_3D := "res://app/taller/sharpen3d/sharpen_3d.tscn"
 const SPEEDS := [0.25, 0.5, 1.0, 2.0, 5.0, 10.0]
-const KINDS := [["cuchillo", "Cuchillo"], ["broca", "Broca"], ["fresa", "Fresa"], ["hacha", "Hacha"], ["cortacesped", "Cortacésped"]]
+const KINDS := [["cuchillo", "Cuchillo"], ["broca", "Broca"], ["punta", "Punta de aguja"], ["fresa", "Fresa"], ["hacha", "Hacha"], ["cortacesped", "Cortacésped"]]
 const STYLES := [["occidental", "Occidental"], ["japones", "Japonés"]]
 const VIEWS_3D := [["general", "General"], ["filo", "Filo"], ["seccion", "Sección"]]
+## Vistas propias de la MR-13B.
+const VIEWS_MR := [["pinzas", "Pinzas"], ["alineador", "Alinear"], ["angulo", "Ángulo"], ["interruptor", "Interruptor"], ["alma", "Centro"]]
+const WORK_MATERIALS := [["acero", "Acero normal"], ["acero_duro", "Acero duro"], ["inox", "Acero inoxidable"], ["aluminio", "Aluminio"],
+	["laton", "Latón"], ["blando_tenaz", "Metal blando y tenaz"], ["fundicion", "Fundición"], ["plastico", "Plástico"]]
 const FIT_TEXT := { "ideal": "ideal", "buena": "buena", "con_cuidado": "con cuidado", "no": "no sirve" }
 const FIT_STYLE := { "ideal": "TallerBien", "buena": "TallerBien", "con_cuidado": "TallerAviso", "no": "TallerMal" }
 const PHASE_TEXT := { "contacto": "apoyada en la muela", "descanso": "descansando", "listo": "lista para afilar", "fin": "programa terminado" }
 ## Máquina genérica de WorkshopState (sharpening.gd) para cada tipo de máquina del catálogo (compatibilidad).
-const GENERIC_KIND := { "cuchillo": "cuchillo", "hacha": "cuchillo", "cortacesped": "cuchillo", "broca": "broca", "fresa": "fresa" }
+const GENERIC_KIND := { "cuchillo": "cuchillo", "hacha": "cuchillo", "cortacesped": "cuchillo", "broca": "broca", "punta": "fresa", "fresa": "fresa" }
 const BANNER := "Simulador educativo: valores orientativos con fuentes (docs/taller/afilado-simulador.md); las temperaturas llevan ±40 % y lo que no tiene medición publicada va marcado como estimación. No sustituye al manual de la máquina. Nunca por encima de la velocidad máxima marcada en la muela o el disco. La amoladora, solo para hachas y cuchillas de cortacésped: nunca para un cuchillo de cocina."
 ## Mano que se conserva al cambiar de máquina (el resto toma lo de partida de la máquina nueva).
 const KEEP_HAND := ["force_n", "angle_deg", "angle_mode", "wobble_deg", "sides", "direction", "rest_gap_mm"]
@@ -99,6 +110,15 @@ var criteria_list: VBoxContainer
 var advice_list: VBoxContainer
 var warn_list: VBoxContainer
 var machine_card_node: Card
+var needle_box: VBoxContainer
+var work_opt: OptionButton
+# Tutorial y MR-13B
+var guide := Guide.new()
+var mr := Mr13b.new()
+var tutorial: Tutorial
+var mr_card: Mr13bCard
+var mr_views: HFlowContainer
+var overlay: GuideOverlay
 
 var _built := false
 var _snap: Dictionary = {}
@@ -108,6 +128,10 @@ var _warn_key := ""
 var _setup_key := ""
 var _view3d_key := ""
 var _wheel_key := ""
+var _notice := ""  # lo que ha dicho la MR-13B
+var _want_view := ""
+var _guide_key := ""
+var _target: Dictionary = {}
 
 
 func build(ws: WorkshopState) -> void:
@@ -122,13 +146,21 @@ func build(ws: WorkshopState) -> void:
 	add_child(pane)
 	_build_visual()
 	_build_banner()
+	_build_tutorial()
 	_build_machine_card()
+	_build_mr_card()
 	_build_tool_card()
 	_build_hand_card()
 	_build_result_card()
 	_build_report_card()
 	_build_warn_card()
+	overlay = GuideOverlay.new()
+	overlay.name = "GuiadoAfilado"
+	overlay.reduce_motion = Ui.reduce_motion()
+	add_child(overlay)
+	_setup_overlay()
 	_apply_snapshot(runner.latest(), true)
+	_paint_guide()
 
 
 func _notification(what: int) -> void:
@@ -166,6 +198,9 @@ func _build_visual() -> void:
 		var vbar := HFlowContainer.new()
 		view_chips = Style.chips(VIEWS_3D, set_view, vbar).buttons
 		pane.visual.add_child(vbar)
+		mr_views = HFlowContainer.new()
+		view_chips.merge(Style.chips(VIEWS_MR, set_view, mr_views).buttons)
+		pane.visual.add_child(mr_views)
 		view3d = View3D.new(SCENE_3D)
 		view3d.name = "Afiladora3D"
 		view3d.custom_minimum_size = Vector2(300, 300)
@@ -226,6 +261,26 @@ func _build_banner() -> void:
 	pane.side.add_child(band)
 
 
+func _build_tutorial() -> void:
+	tutorial = Tutorial.new()
+	tutorial.go.connect(func() -> void: start_tutorial(tutorial.recipe_id))
+	tutorial.stop.connect(stop_tutorial)
+	tutorial.run.connect(run_op)
+	tutorial.guided_changed.connect(func(_on: bool) -> void: _paint_guide(true))
+	pane.side.add_child(tutorial)
+	add_child(tutorial.dock)
+	tutorial.dock.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	tutorial.dock.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	tutorial.dock.resized.connect(_fit_dock)
+	tutorial.dock.visibility_changed.connect(_fit_dock)
+
+
+func _build_mr_card() -> void:
+	mr_card = Mr13bCard.new()
+	mr_card.order.connect(mr_order)
+	pane.side.add_child(mr_card)
+
+
 func _build_machine_card() -> void:
 	machine_card_node = Card.new("Máquina y muela")
 	var group := ButtonGroup.new()
@@ -284,12 +339,21 @@ func _build_tool_card() -> void:
 		edge_box.add_child(tool_sliders[s[0]].row)
 	c.body.add_child(edge_box)
 	drill_box = VBoxContainer.new()
+	drill_box.add_child(Style.label("Qué vas a taladrar (decide el ángulo de punta)", "TallerTenue", true))
+	work_opt = Style.options(WORK_MATERIALS, func(id: String) -> void: _set_tool("work_material", id))
+	drill_box.add_child(work_opt)
 	for s in [["diameter_mm", "Diámetro de la broca", 1.0, 20.0, 0.5], ["point_deg", "Ángulo de punta", 90.0, 150.0, 1.0],
 			["clearance_deg", "Incidencia", 0.0, 25.0, 0.5], ["lip_diff_mm", "Diferencia de altura de los labios", 0.0, 0.5, 0.01],
 			["feed_mm_rev", "Avance al taladrar", 0.02, 0.5, 0.01], ["wear_um", "Desgaste del flanco a quitar", 10.0, 1000.0, 10.0]]:
 		tool_sliders["broca:" + s[0]] = Style.slider(s[1], s[2], s[3], s[4], _set_tool.bind(s[0]))
 		drill_box.add_child(tool_sliders["broca:" + s[0]].row)
 	c.body.add_child(drill_box)
+	needle_box = VBoxContainer.new()
+	for s in [["diameter_mm", "Diámetro del mango", 1.0, 6.0, 0.025], ["point_deg", "Ángulo de punta (los dos lados)", 15.0, 90.0, 1.0],
+			["wear_um", "Desgaste de la punta a quitar", 5.0, 200.0, 5.0]]:
+		tool_sliders["punta:" + s[0]] = Style.slider(s[1], s[2], s[3], s[4], _set_tool.bind(s[0]))
+		needle_box.add_child(tool_sliders["punta:" + s[0]].row)
+	c.body.add_child(needle_box)
 	mill_box = VBoxContainer.new()
 	for s in [["diameter_mm", "Diámetro de la fresa", 4.0, 20.0, 0.5], ["primary_deg", "Incidencia primaria", 0.0, 20.0, 0.5],
 			["secondary_deg", "Incidencia secundaria", 0.0, 30.0, 0.5], ["teeth", "Dientes", 2.0, 6.0, 1.0]]:
@@ -438,12 +502,19 @@ func _on_start() -> void:
 	if bool(_snap.get("running", false)):
 		runner.post("stop")
 	else:
+		# la MR-13B tiene que estar preparada; si falta algo, lo dice en vez de arrancar
+		_notice = mr.missing_text(mr.missing(float(_snap["setup"]["tool"]["point_deg"]))) if _mr_on() else ""
+		if _notice != "":
+			_paint_mr()
+			_fill_live(_snap)
+			return
 		runner.post("start")
 	_poll()
 
 
 func _on_reset() -> void:
 	runner.post("reset")
+	mr.fresh_tip()
 	_poll()
 
 
@@ -473,6 +544,7 @@ func set_speed(s: float) -> void:
 
 ## Vista de la escena 3D: general, filo o sección.
 func set_view(id: String) -> void:
+	_want_view = ""
 	Style.pick_chip(view_chips, id)
 	if sharpen3d != null and sharpen3d.has_method("set_view"):
 		sharpen3d.call("set_view", id)
@@ -497,6 +569,7 @@ func _sync_workshop(kind: String, machine_id: String) -> void:
 func set_compact(on: bool) -> void:
 	compact = on
 	pane.set_compact(on)
+	_setup_overlay()
 	view.custom_minimum_size = Vector2(240, (230 if view3d != null else 300) if on else (250 if view3d != null else 340))
 	var grid := pane.visual.get_node_or_null("Lecturas") as GridContainer
 	if grid != null:
@@ -512,7 +585,8 @@ func on_shown() -> void:
 
 ## La entrada de sonido de la máquina (CONTRATOS.md) según el simulador: {} si está parada.
 func sound_input() -> Dictionary:
-	return _snap.get("sound", {})
+	var s: Dictionary = _snap.get("sound", {})
+	return _snap.get("sound_idle", {}) if s.is_empty() and _mr_on() and mr.power else s
 
 
 ## La última instantánea del simulador (para la demo y los tests).
@@ -527,10 +601,157 @@ func tick(delta: float) -> void:
 		runner.start_thread()
 	if bool(_snap.get("running", false)) and not bool(_snap.get("paused", false)):
 		runner.request(delta * speed)
+	if _mr_on():
+		mr.step(delta * speed)
 	view.animate(delta)
 	_poll()
+	_paint_mr()
+	_paint_guide()
+	overlay.advance(delta)
 	if sharpen3d != null and sharpen3d.has_method("set_state"):
-		sharpen3d.call("set_state", _snap.get("state3d", {}))
+		if _want_view != "" and bool(sharpen3d.call("has_view", _want_view)):
+			set_view(_want_view)
+		sharpen3d.call("set_state", _state3d())
+
+
+# ─────────────────────────────── MR-13B y tutorial ───────────────────────────────
+
+## ¿Está en marcha la MR-13B con una broca?
+func _mr_on() -> bool:
+	return str(_snap.get("machine_id", "")) == Mr13b.MACHINE_ID and str(_snap.get("kind", "")) == "broca"
+
+
+func _state3d() -> Dictionary:
+	var st: Dictionary = _snap.get("state3d", {})
+	if not _mr_on():
+		return st
+	var out := st.duplicate()
+	out.merge(mr.view_state(bool(_snap.get("running", false))), true)
+	return out
+
+
+## Una orden de los mandos de la MR-13B: [método, args…]. Si no se puede, la frase de por qué sale en su tarjeta.
+func mr_order(call: Array) -> void:
+	var args := call.slice(1)
+	match str(call[0]):
+		"set_power":
+			if args.is_empty() or args[0] == null:
+				args = [not mr.power]
+		"prepare":
+			args = [clampf(float(_snap["setup"]["tool"]["point_deg"]), Mr13b.ANGLE_MIN, Mr13b.ANGLE_MAX)]
+	_notice = str(mr.callv(str(call[0]), args))
+	# la punta sale con el ángulo que marca la escala
+	if _notice == "" and str(call[0]) in ["set_angle", "prepare"] and absf(float(_snap["setup"]["tool"]["point_deg"]) - mr.angle) > 1e-6:
+		_set_tool(mr.angle, "point_deg")
+	_paint_mr()
+	_paint_guide()
+
+
+func _paint_mr() -> void:
+	var on := _mr_on()
+	mr_card.visible = on
+	if mr_views != null:
+		mr_views.visible = on
+	if on:
+		if _notice != "" and mr.missing(float(_snap["setup"]["tool"]["point_deg"])) == "":
+			_notice = ""
+		mr_card.paint(mr, _notice)
+
+
+func start_tutorial(id: String) -> void:
+	_notice = ""
+	mr = Mr13b.new()
+	mr.sync((_snap.get("setup", {}) as Dictionary).get("tool", {}))
+	guide.begin(id)
+	tutorial.select(id)
+	set_speed(1.0)
+	if bool(_snap.get("running", false)):
+		runner.post("stop")
+	_on_reset()
+	_paint_mr()
+	_paint_guide(true)
+
+
+func stop_tutorial() -> void:
+	guide.stop()
+	_paint_guide(true)
+
+
+## Hace lo que pide un paso (lo mismo que su botón).
+func run_op(op: String, args: Array) -> void:
+	match op:
+		"next":
+			guide.next()
+		"configure":
+			apply(args[0])
+		"start":
+			_on_start()
+		"speed":
+			set_speed(float(args[0]))
+		"mr":
+			mr_order(args)
+	_paint_guide()
+
+
+## La franja del paso ocupa lo suyo abajo y el resto de la página, lo que queda. Con el tutorial en marcha se guardan la
+## vista 2D y la gráfica: así la máquina en 3D se ve más grande.
+func _fit_dock() -> void:
+	var on := tutorial.dock.visible
+	pane.offset_bottom = -(tutorial.dock.size.y + 8.0) if on else 0.0
+	view.visible = not on or view3d == null
+	chart.visible = not on
+
+
+func _setup_overlay() -> void:
+	if overlay != null:
+		overlay.setup(pane.scroller(), view3d if view3d != null else view)
+
+
+## El paso de ahora en la tarjeta y, con el guiado, el borde en el control, el aviso sobre la vista y la cámara.
+func _paint_guide(force := false) -> void:
+	if not guide.active and _guide_key == "" and not force:
+		return
+	# con hilo: hasta que el simulador no ha visto la última orden, el paso de antes
+	if guide.active and not runner.in_sync() and not force:
+		return
+	_target = guide.target({ "snap": _snap, "mr": mr, "speed": speed })
+	var key := "%s|%s|%s|%s" % [str(_target["id"]), str(_target["hint"]), str(_target["index"]), str(tutorial.guided)] if guide.active else ""
+	if key == _guide_key and not force:
+		return
+	var step_changed := str(_guide_key).get_slice("|", 0) != str(_target["id"])
+	_guide_key = key
+	tutorial.paint(_target)
+	var show: bool = bool(_target["on"]) and tutorial.guided
+	var node := guide_node(str(_target["panel"])) if show else null
+	var shown := _target.duplicate() if show else {}
+	if node != null and tutorial.dock.is_ancestor_of(node):
+		shown["label"] = ""  # el botón de la franja está bajo su texto: la etiqueta lo taparía
+	overlay.show_target(shown, node)
+	if show and step_changed and str(_target["view"]) != "":
+		_want_view = str(_target["view"])
+
+
+## El control del panel que hace la acción señalada.
+func guide_node(id: String) -> Control:
+	var parts := id.split(":")
+	var arg := parts[1] if parts.size() > 1 else ""
+	match parts[0]:
+		"maquina":
+			return machine_chips.get(arg)
+		"muela":
+			return wheel_chips.get(arg)
+		"afilar":
+			return btn_start
+		"vel":
+			return speed_chips.get(Guide.FAST)
+		"mr":
+			return mr_card.node_of(arg, parts[2] if parts.size() > 2 else "")
+		"mano":
+			if parts.size() > 2:
+				var chips: Dictionary = { "angle_mode": angle_mode_chips, "direction": direction_chips, "mode": mode_chips }.get(arg, {})
+				return chips.get(parts[2])
+			return (hand_sliders[arg] as Dictionary).row
+	return tutorial.node_of(id)
 
 
 ## Pinta la instantánea nueva, si el simulador ha publicado otra desde la última vez.
@@ -586,6 +807,7 @@ func _apply_snapshot(s: Dictionary, force: bool = false) -> void:
 		return
 	_snap = s
 	var setup: Dictionary = s.get("setup", {})
+	mr.sync(setup.get("tool", {}))
 	var key := var_to_str(setup)
 	# (con hilo, una instantánea que aún no ha visto la última orden dejaría un deslizador en su valor de antes)
 	if force or (key != _setup_key and runner.in_sync()):
@@ -697,6 +919,8 @@ func _fill_controls(s: Dictionary, setup: Dictionary) -> void:
 	var edge := bool(SharpeningSim.KINDS[kind]["edge"])
 	edge_box.visible = edge
 	drill_box.visible = kind == "broca"
+	Style.pick_option(work_opt, str(tool.get("work_material", "acero")))
+	needle_box.visible = kind == "punta"
 	mill_box.visible = kind == "fresa"
 	for key in tool_sliders:
 		var parts := str(key).split(":")
@@ -704,7 +928,7 @@ func _fill_controls(s: Dictionary, setup: Dictionary) -> void:
 		var prefix := parts[0] if parts.size() > 1 else ""
 		if (prefix == "" and not edge) or (prefix != "" and prefix != kind):
 			continue
-		_show_slider(tool_sliders[key], tool.get(tk), _unit_for(tk), _decimals_for(tk))
+		_show_slider(tool_sliders[key], tool.get(tk), _unit_for(tk), 3 if key == "punta:diameter_mm" else _decimals_for(tk))
 	# Mano
 	_show_slider(hand_sliders["force_n"], hand.get("force_n"), "N", 1)
 	var fi := SharpeningSim.hand_force_info(float(hand.get("force_n", 0.0)))
@@ -797,6 +1021,8 @@ func _fill_recommendation(s: Dictionary, setup: Dictionary) -> void:
 			out["angles"].text = "incidencia 1.ª %s° · 2.ª %s° · hélice %s° · dedo de apoyo %s" % [
 				Fmt.num(_v(rm.get("primary_clearance")), 0), Fmt.num(_v(rm.get("secondary_clearance")), 0),
 				Fmt.num(_v(rm.get("helix")), 0), Fmt.unit(check.get("offset_mm"), 2, "mm")]
+		"punta":
+			out["angles"].text = "punta %s° (%s° por lado) · un solo labio, media caña" % [Fmt.num(tool.get("point_deg"), 0), Fmt.num(float(tool.get("point_deg", 30.0)) / 2.0, 1)]
 		"cortacesped":
 			var ma: Dictionary = SharpeningSim.MOWER_ANGLE
 			out["angles"].text = "%s° de un solo lado (%s–%s° en algunas marcas) · mantener el original" % [Fmt.num(ma["value"], 0), Fmt.num(ma["brands_min"], 0), Fmt.num(ma["brands_max"], 0)]
@@ -839,6 +1065,8 @@ func _fill_live(s: Dictionary) -> void:
 	var phase_txt := str(PHASE_TEXT.get(phase, phase))
 	status_label.text = "Pasada %s de %s · %s · %s de %s%s" % [Fmt.num(s.get("pass", 0), 0), Fmt.num(s.get("passes", 0), 0), phase_txt,
 		Fmt.seconds(s.get("program_t_s")), Fmt.seconds(s.get("program_len_s")), " · en pausa" if paused else ""]
+	if _notice != "" and not running:
+		status_label.text = _notice
 	var vs := float(s.get("vs_ms", 0.0))
 	var maxv: Variant = s.get("max_speed_ms")
 	reads["vel"].text = Fmt.unit(vs, 1 if vs >= 10.0 else 2, "m/s") + ((" · máx. %s" % Fmt.num(maxv, 1)) if maxv != null else "")
@@ -885,6 +1113,8 @@ func _fill_live(s: Dictionary) -> void:
 	var kind := str(s.get("kind", "cuchillo"))
 	if kind == "fresa":
 		reads["bisel"].text = "no se calcula"
+	elif kind == "punta":
+		reads["bisel"].text = "punta al %s %%" % Fmt.num(float(bev.get("progress_mean", 0.0)) * 100.0, 0)
 	elif kind == "broca":
 		reads["bisel"].text = "flanco al %s %% del desgaste" % Fmt.num(float(bev.get("progress_mean", 0.0)) * 100.0, 0)
 	elif float(bev.get("reached", 0.0)) >= 1.0:
@@ -932,7 +1162,7 @@ func _fill_report(r: Dictionary) -> void:
 		advice_list.add_child(Style.label("Fuente: " + str(a["source"]), "TallerNota", true))
 	var ef: Variant = r.get("edge_finish")
 	report_card.set_hint(("filo: %s" % Fmt.unit((ef as Dictionary).get("value_um"), 2, "µm")) if ef is Dictionary and (ef as Dictionary).get("value_um") != null else "nota de 0 a 10")
-	if bool(r.get("finished", false)) and compact and report_card.is_inside_tree():
+	if bool(r.get("finished", false)) and compact and not guide.active and report_card.is_inside_tree():
 		pane.reveal(report_card)
 
 

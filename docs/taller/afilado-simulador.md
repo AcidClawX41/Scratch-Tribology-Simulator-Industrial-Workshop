@@ -51,6 +51,7 @@ o buscador), **E** = `estimate`. La velocidad periférica es v = π·D·n/60 000
 | Einhell TE-AG 125 CE (`einhell_te_ag_125_ce`) | amoladora · 50 Hz | universal con electrónica constante, 1100 W | 3000–12 000 en 6 posiciones | disco de láminas 125 P60 o de desbaste 125 × 7,2 (accesorios) | 19,6–78,5 | discos ≥ 12 000 rpm y 80 m/s (12 200 marcadas) | P |
 | Einhell TC-AG 125/850 (`einhell_tc_ag_125_850`) | amoladora · 50 Hz | universal, 850 W | 12 000 fijas | disco de láminas 125 P60 (accesorio) | 78,5 | 12 200 rpm | P |
 | MRCM MR-13A (`mrcm_mr_13a`) | afiladora de brocas · 220 V | universal, 120 W | 4400 (VEVOR dice 4500) | CBN (HSS) o SDC (metal duro) 78 × 10 × 12,7, grano 230 | 18,0 | — | P; muelas S |
+| MR-13B (`mrcm_mr_13b`) | afiladora de brocas · 220 V | 120 W | 4400 | CBN de serie (HSS) o diamante (metal duro) 78 × 10 × 12,7, grano 230; pinzas ER20 de 3 a 13; punta de 95–135° | 18,0 | — | P (manual); muelas S |
 | MRCM MR-X3 (`mrcm_mr_x3`) | afiladora de fresas · 220 V | universal, 160 W | 4400 | SDC de serie, CBN opcional, 78 × 10 × 12,7, grano 230 | 18,0 | — | P; muelas S; «0–5°» E |
 | Tormek T-8 (`tormek_t8`) | lenta en agua, referencia · 230 V | inducción, 200 W | 90–100 | SG-250 250 × 50, óxido de aluminio (220–≈1000); cuero LA-220 220 × 31 | 1,31 / 1,15 | — | P |
 
@@ -649,6 +650,33 @@ Las lentas en agua arrancan 15–20 veces menos metal: son para afilar, no para 
   - muela de CBN para HSS; con CBN solo entra ≈20 % del calor [MALKIN];
   - SDC (diamante) solo para metal duro, nunca para acero [MRCM-13A];
   - la pinza fija la broca: labios iguales y la incidencia de la máquina.
+- **Con la MR-13B** [MR-13B], en este orden (`core/taller/mr13b.gd`):
+  1. pinza del diámetro de la broca (las hay de 3 a 13, de 1 en 1) y la broca asomando 35 mm;
+  2. mando WEB DIAMETER en el diámetro de la broca; empujar, girar hasta el tope y apretar. El labio queda paralelo a la
+     ranura: si mira hacia abajo, se sube el número; si mira hacia arriba, se baja;
+  3. ángulo de punta en la escala del soporte;
+  4. encender y esperar 10 s;
+  5. afilar un lado moviendo despacio hasta que deje de sonar, girar y afilar el otro;
+  6. afinar el alma en el agujero de arriba, con el pasador en 4 y 5 (posición normal), por los dos lados;
+  7. apagar, sacar la broca y limpiar el polvo.
+  - Los 4 s de cada lado del alma son del juego: el manual solo dice «hasta que deje de sonar».
+- **Por debajo de Ø3 mm** la MR-13B no llega: se hace a mano en una piedra lenta en agua, con la broca en un portabrocas
+  de mano. La fuerza y el tiempo de esas recetas son estimación de taller.
+
+### Puntas de aguja
+
+- Es la fresa de grabar de media caña, de un solo labio (`kind: "punta"`): mango de 1–6 mm y punta de 15–90° en total.
+- El ángulo que se afila es la mitad del de la punta por cada lado.
+- Metal duro: solo con diamante. HSS: piedra de corindón.
+- El calor sube en la punta más que en una broca porque hay menos metal; en agua y a mano queda en frío.
+- El procedimiento a mano es estimación de taller: no hay una fuente publicada con fuerzas ni tiempos.
+
+### Tutorial guiado
+
+- `core/taller/sharpening_recipes.gd`: una receta por herramienta (broca de Ø16 a Ø1, puntas de aguja, cuchillos, navajas,
+  hacha, cortacésped y fresa). Son datos; los ángulos son los de `sharpening.gd`.
+- `core/taller/sharpening_guide.gd`: dice qué pulsar ahora comparando lo que hay con lo que pide la receta.
+- `tests/taller/test_sharpening_guide.gd` juega cada receta siguiendo solo lo señalado: todas tienen que acabar con 9 o más.
 
 ### Fresas
 
@@ -924,6 +952,9 @@ no se calcula la temperatura absoluta del filo.
   <https://www.vevor.com/bench-grinder-c_11010/vevor-bench-grinder-6-inch-bench-grinder-250w-1750rpm-low-speed-table-grinders-p_010646764283>
 - [VEV-SCM] VEVOR, SCM8082.
   <https://www.vevor.com/power-belt-sanders-c_14191/vevor-8-inch-wet-sharpening-system-water-cooled-knife-grinder-machine-with-155-rpm-grinding-speed-vertical-horizontal-two-direction-wet-stone-grinder-wet-bench-grinder-for-knife-chisel-knife-axe-p_010249592357>
+- [MR-13B] Manual de la afiladora de brocas 13B (VEVOR y Lowe's, el mismo texto):
+  <https://d2v0huudrf11kh.cloudfront.net/vevor-center-goods/13BBitGrinderManual_1661928411634.pdf>,
+  <https://pdf.lowes.com/productdocuments/fb5aede1-a87f-4095-95c5-7c383bcd51e6/102442975.pdf>.
 - [MRCM-13A] MRCM (Zhejiang Meiri), MR-13A:
   - fabricante: <https://www.zjmrcm.com/products/drill-sharpener/267.html>
   - VEVOR: <https://www.vevor.com/end-mill-sharpener-c_10118/vevor-mr-13a-drill-bits-sharpener-3-13mm-end-mill-grinder-sharpener-11-collets-p_010251353147>

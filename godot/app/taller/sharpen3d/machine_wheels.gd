@@ -398,11 +398,11 @@ static func pose(rig: Dictionary, tool: Dictionary, st: Dictionary, retract: flo
 		out["spark_pose"] = { "center": c, "axis": Vector3.RIGHT, "radius": r, "contact": c + rv * r, "normal": rv,
 			"spin": spin, "kerf": minf(float(wheel["width"]), 0.02) }
 		return out
-	if str(tool.get("kind", "")) != "broca":
+	if not (str(tool.get("kind", "")) in ["broca", "punta"]):
 		out["idle"] = true
 		return out
 	# Broca a pulso: contacto en el frente de la muela, a la altura del eje
-	var half := deg_to_rad(clampf(float(st.get("angle_deg", 118.0)), 80.0, 150.0) * 0.5)
+	var half := deg_to_rad(clampf(float(st.get("angle_deg", 118.0)), 80.0 if str(tool["kind"]) == "broca" else 15.0, 150.0) * 0.5)
 	var u_ax := Vector3(cos(half) * hs, 0.0, sin(half))  # del ápice al mango
 	var ex := Vector3(sin(half) * hs, 0.0, -cos(half))
 	var ez := ex.cross(u_ax)

@@ -75,7 +75,7 @@ func _draw() -> void:
 	_draw_machine(font, left)
 	var kind := str(snap.get("kind", "cuchillo"))
 	match kind:
-		"broca":
+		"broca", "punta":
 			_draw_drill(font, right)
 		"fresa":
 			_draw_mill(font, right)
@@ -328,13 +328,16 @@ func _draw_drill(font: Font, r: Rect2) -> void:
 	var point := float(tool.get("point_deg", 118.0))
 	var e := Vector2(r.position.x + r.size.x * 0.45, r.position.y + r.size.y * 0.55)
 	var half_w := minf(r.size.x * 0.22, r.size.y * 0.16)
+	# la punta de aguja es muy larga: se estrecha para que quepa entera
+	half_w = minf(half_w, r.size.y * 0.34 * tan(deg_to_rad(maxf(point, 10.0) / 2.0)))
 	var cone := half_w / tan(deg_to_rad(maxf(point, 10.0) / 2.0))
 	var top := r.position.y + 30.0
 	var tipp := Vector2(e.x, e.y + r.size.y * 0.18)
 	var shoulder := tipp.y - cone
 	var body := PackedVector2Array([Vector2(e.x - half_w, top), Vector2(e.x + half_w, top), Vector2(e.x + half_w, shoulder), tipp, Vector2(e.x - half_w, shoulder)])
 	draw_colored_polygon(body, Color(Style.c("dim"), 0.45))
-	for k in 2:
+	var needle := str(tool.get("kind", "")) == "punta"
+	for k in 1 if needle else 2:
 		var lip := PackedVector2Array([tipp, Vector2(e.x + (half_w if k == 0 else -half_w), shoulder), Vector2(e.x + (half_w if k == 0 else -half_w) * 0.55, shoulder - cone * 0.1)])
 		var t := float(temps[k]) if k < temps.size() else 20.0
 		draw_colored_polygon(lip, heat_color(t) if temps.size() > 0 else Color(Style.c("dim"), 0.6))
@@ -343,7 +346,8 @@ func _draw_drill(font: Font, r: Rect2) -> void:
 	body.append(body[0])
 	draw_polyline(body, Style.c("text"), 1.5, true)
 	draw_arc(tipp, cone * 0.7, -PI / 2.0 - deg_to_rad(point / 2.0), -PI / 2.0 + deg_to_rad(point / 2.0), 20, Style.c("gold"), 2.0, true)
-	_centered(font, Vector2(e.x, tipp.y + 16.0), "punta %s · incidencia %s" % [Fmt.unit(point, 0, "°"), Fmt.unit(tool.get("clearance_deg"), 0, "°")], 11, Style.c("gold"))
+	var txt := "punta %s · media caña, un solo labio" % Fmt.unit(point, 0, "°") if needle else "punta %s · incidencia %s" % [Fmt.unit(point, 0, "°"), Fmt.unit(tool.get("clearance_deg"), 0, "°")]
+	_centered(font, Vector2(e.x, tipp.y + 16.0), txt, 11, Style.c("gold"))
 	if temps.is_empty():
 		_centered(font, Vector2(e.x, tipp.y + 30.0), "sin temperatura (metal duro)", 10, Style.c("dim"))
 	_legend(font, Rect2(r.end.x - 26.0, r.position.y + 30.0, 10.0, r.size.y - 70.0))
@@ -392,7 +396,7 @@ func _draw_strip(font: Font, r: Rect2) -> void:
 	if bool(st.get("contact", false)) and kind in ["cuchillo", "hacha", "cortacesped"]:
 		var x := bar.position.x + bar.size.x * float(st.get("contact_pos", 0.5))
 		draw_colored_polygon(PackedVector2Array([Vector2(x, bar.end.y + 4.0), Vector2(x - 5.0, bar.end.y + 12.0), Vector2(x + 5.0, bar.end.y + 12.0)]), Style.c("mint"))
-	var names := ["labio 1", "labio 2"] if kind == "broca" else (["diente 1", "último"] if kind == "fresa" else ["talón", "punta"])
+	var names := ["labio 1", "labio 2"] if kind == "broca" else (["el labio", "punta"] if kind == "punta" else (["diente 1", "último"] if kind == "fresa" else ["talón", "punta"]))
 	draw_string(font, Vector2(r.position.x, r.position.y + 10.0), "filo a lo largo · %s → %s · verde: vértice hecho · oro: rebaba" % names, HORIZONTAL_ALIGNMENT_LEFT, r.size.x, 10, Style.c("dimmer"))
 
 

@@ -7,7 +7,7 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
-uniform int kind = 0;               // 0 muela vitrificada · 1 piedra húmeda · 2 cuero · 3 muela de copa (capa de CBN o diamante)
+uniform int kind = 0;               // 0 muela vitrificada · 1 piedra húmeda · 2 cuero · 3 muela de copa (capa de CBN o diamante) · 4 abrasivo en el canto y en el borde de la cara
 uniform vec3 grain_color : source_color = vec3(0.56, 0.52, 0.49);
 uniform vec3 grain_dark : source_color = vec3(0.37, 0.34, 0.32);
 uniform float grit_mm = 0.4;        // tamaño aparente del grano (mm)
@@ -68,7 +68,7 @@ void fragment() {
 	vec3 col;
 	float metal = 0.0;
 	float rough = 0.82;
-	if (kind == 3 && !(face && v_n.x > 0.0 && r > rim_in_mm)) {
+	if ((kind == 3 && !(face && v_n.x > 0.0 && r > rim_in_mm)) || (kind == 4 && r < rim_in_mm)) {
 		// Muela de copa: cuerpo de metal; solo el anillo de la cara que trabaja lleva la capa abrasiva
 		col = body_color;
 		metal = 0.8;

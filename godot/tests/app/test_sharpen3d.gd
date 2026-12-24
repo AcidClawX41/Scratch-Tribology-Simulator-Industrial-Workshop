@@ -56,6 +56,10 @@ const MACHINE_VIEWS := {
 		"water_trough": false, "quench_pot": false, "wheels": [
 			{ "id": "cbn", "position": "disco", "d_mm": 78.0, "width_mm": 10.0, "abrasive_id": "cbn",
 				"grit": "230", "rpm": 4400.0, "wet": false, "honing": false, "selected": true }] },
+	"mrcm_mr_13b": { "machine_id": "mrcm_mr_13b", "kind": "afilabrocas", "rpm": 4400.0, "wet": false,
+		"water_trough": false, "quench_pot": false, "wheels": [
+			{ "id": "cbn", "position": "disco", "d_mm": 78.0, "width_mm": 10.0, "abrasive_id": "cbn",
+				"grit": "230", "rpm": 4400.0, "wet": false, "honing": false, "selected": true }] },
 	"mrcm_mr_x3": { "machine_id": "mrcm_mr_x3", "kind": "afilafresas", "rpm": 4400.0, "wet": false,
 		"water_trough": false, "quench_pot": false, "wheels": [
 			{ "id": "sdc", "position": "disco", "d_mm": 78.0, "width_mm": 10.0, "abrasive_id": "diamante",
@@ -69,6 +73,7 @@ const TOOL_VIEWS := [
 	{ "kind": "cortacesped", "length_mm": 480.0, "width_mm": 50.0, "spine_mm": 4.0, "steel_id": "" },
 	{ "kind": "broca", "diameter_mm": 10.0, "length_mm": 133.0, "steel_id": "m2" },
 	{ "kind": "broca", "diameter_mm": null, "steel_id": "m2" },
+	{ "kind": "punta", "diameter_mm": 3.175, "steel_id": "metal_duro", "holder": "portabrocas" },
 	{ "kind": "fresa", "diameter_mm": 12.0, "length_mm": 83.0, "flutes": 4, "steel_id": "metal_duro" },
 	{ "kind": "fresa", "diameter_mm": 8.0, "flutes": 3, "steel_id": "m2" },
 ]
@@ -169,13 +174,13 @@ func test_ancho_null_y_rpm_por_muela() -> void:
 func test_acepta_las_herramientas() -> void:
 	var s := _scene()
 	var fits := {
-		"banco": ["cuchillo", "hacha", "cortacesped", "broca"],
-		"humeda_lenta": ["cuchillo", "hacha", "cortacesped", "broca"],
+		"banco": ["cuchillo", "hacha", "cortacesped", "broca", "punta"],
+		"humeda_lenta": ["cuchillo", "hacha", "cortacesped", "broca", "punta"],
 		"amoladora": ["cuchillo", "hacha", "cortacesped"],
 		"afilabrocas": ["broca"],
 		"afilafresas": ["fresa"],
 	}
-	for id in ["einhell_tc_bg_150", "tormek_t8", "einhell_te_ag_125_ce", "mrcm_mr_13a", "mrcm_mr_x3"]:
+	for id in ["einhell_tc_bg_150", "tormek_t8", "einhell_te_ag_125_ce", "mrcm_mr_13a", "mrcm_mr_13b", "mrcm_mr_x3"]:
 		var mv: Dictionary = MACHINE_VIEWS[id]
 		s.call("set_machine", mv)
 		for tv in TOOL_VIEWS:
@@ -198,7 +203,7 @@ func test_acepta_las_herramientas() -> void:
 func test_set_state_no_crea_nodos() -> void:
 	var s := _scene()
 	for pair in [["einhell_tc_bg_150", 0], ["tormek_t8", 0], ["einhell_te_ag_125_ce", 2], ["mrcm_mr_13a", 4],
-			["mrcm_mr_x3", 6], ["einhell_tc_wd_200_150", 3]]:
+			["mrcm_mr_x3", 7], ["einhell_tc_wd_200_150", 3], ["mrcm_mr_13b", 4], ["tormek_t8", 6]]:
 		s.call("set_machine", MACHINE_VIEWS[pair[0]])
 		s.call("set_tool", TOOL_VIEWS[pair[1]])
 		for v in ["general", "filo", "seccion"]:
@@ -258,10 +263,10 @@ func test_chispas_en_seco_y_ninguna_en_humedo() -> void:
 
 func test_vistas_y_seccion() -> void:
 	var s := _scene()
-	for id in ["einhell_tc_bg_150", "einhell_te_ag_125_ce", "mrcm_mr_13a", "mrcm_mr_x3"]:
+	for id in ["einhell_tc_bg_150", "einhell_te_ag_125_ce", "mrcm_mr_13a", "mrcm_mr_13b", "mrcm_mr_x3"]:
 		s.call("set_machine", MACHINE_VIEWS[id])
-		var tool: Dictionary = TOOL_VIEWS[{ "einhell_tc_bg_150": 0, "einhell_te_ag_125_ce": 3, "mrcm_mr_13a": 4,
-			"mrcm_mr_x3": 6 }[id]]
+		var tool: Dictionary = TOOL_VIEWS[{ "einhell_tc_bg_150": 0, "einhell_te_ag_125_ce": 3, "mrcm_mr_13a": 4, "mrcm_mr_13b": 4,
+			"mrcm_mr_x3": 7 }[id]]
 		s.call("set_tool", tool)
 		for v in ["general", "filo", "seccion", "sección", "detalle"]:
 			s.call("set_view", v)
@@ -312,3 +317,27 @@ func test_sonido_de_la_demo_determinista() -> void:
 	var s2 := DemoSim.new()
 	for k in 90:
 		assert_true(same(s1.step(FRAME), s2.step(FRAME)), "simulador de prueba determinista (fotograma %d)" % k)
+
+
+## La MR-13B en 3D: sus vistas propias solo existen con ella, y cambiar de puesto, mando, pasador o interruptor no crea nodos.
+func test_mr13b_puestos_y_vistas() -> void:
+	var s := _scene()
+	s.call("set_machine", MACHINE_VIEWS["tormek_t8"])
+	assert_false(s.call("has_view", "alineador"), "la Tormek no tiene alineador")
+	s.call("set_machine", MACHINE_VIEWS["mrcm_mr_13b"])
+	s.call("set_tool", TOOL_VIEWS[4])
+	for v in ["pinzas", "alineador", "angulo", "interruptor", "alma"]:
+		assert_true(s.call("has_view", v), "vista %s" % v)
+		s.call("set_view", v, true)
+	s.call("set_state", { "station": "mesa" })
+	s.call("advance", FRAME)
+	var before := _count(s)
+	for st in ["mesa", "alinear", "punta", "alma"]:
+		for k in 4:
+			var state := _state(0.3, st in ["punta", "alma"], 118.0)
+			state.merge({ "station": st, "dial": 3.0 + k * 3.0, "pin": ["4-5", "3-4", "3", "1-2"][k], "power": k % 2 == 1, "collet_mm": 3 + k,
+				"bracket_deg": 100.0 + k * 10.0 }, true)
+			s.call("set_state", state)
+			s.call("advance", FRAME)
+		assert_eq(_count(s), before, "puesto %s: sin nodos nuevos" % st)
+	s.free()
