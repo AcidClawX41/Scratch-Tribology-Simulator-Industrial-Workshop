@@ -16,7 +16,9 @@
 ## es una simetría. En ese marco el perfil sube (b crece) mientras va hacia el plato (a decrece), el material está
 ## por encima y a la derecha, y el punto de llamada queda arriba a la derecha. Así un solo motor sirve para los
 ## cuatro ciclos.
-## MVP: mecanizado exterior de perfiles monótonos (sin canales ni rebajes). Lo demás es de la fase 2.
+## Interiores: un perfil que baja hacia el eje mientras va hacia el plato (o un cilindro con la herramienta por debajo) se
+## calcula en espejo, con el radio cambiado de signo, y se devuelve a su sitio: mismas pasadas, mismas retiradas.
+## Solo perfiles monótonos (sin canales ni rebajes). Lo demás es de la fase 2.
 ## Unidades: mm, con X en radio. Sin nodos, sin azar: el mismo programa da siempre la misma trayectoria.
 extends RefCounted
 
@@ -36,6 +38,63 @@ const SAMPLES := 16  # muestras por elemento al comprobar la monotonía
 ## n, line }, con cw = G02. feed: { mode, value }, el avance de mecanizado activo al llamar al ciclo.
 ## Devuelve { moves (IR sin n ni line), errors: [{ code, text, n?, line? }], warnings, passes, levels }.
 static func expand(kind: String, p: Dictionary, call_r: float, call_z: float, profile: Array,
+		feed: Dictionary) -> Dictionary:
+	if is_inner(kind, p, call_r, profile):
+		return _expand_inner(kind, p, call_r, call_z, profile, feed)
+	return _expand_outer(kind, p, call_r, call_z, profile, feed)
+
+
+## ¿El ciclo es de interior? Lo dice el perfil: baja hacia el eje al ir hacia el plato; si es un cilindro (o una cara
+## recta), lo dice el lado en el que está la herramienta.
+static func is_inner(kind: String, p: Dictionary, call_r: float, profile: Array) -> bool:
+	var r0: float = p["x_r"]
+	var r1: float = p["q_r"] if p.has("q_r") else r0
+	if kind == "G68" or kind == "G69":
+		if profile.is_empty():
+			return false
+		r0 = profile[0]["r0"]
+		r1 = profile[-1]["r1"]
+	if kind == "G69" or kind == "G82":
+		# al refrentar, el perfil va del diámetro grande al pequeño por fuera y al revés por dentro
+		return r1 > r0 + EPS if absf(r1 - r0) > EPS else call_r < r0 - EPS
+	return r1 < r0 - EPS if absf(r1 - r0) > EPS else call_r < r0 - EPS
+
+
+static func _expand_inner(kind: String, p: Dictionary, call_r: float, call_z: float, profile: Array,
+		feed: Dictionary) -> Dictionary:
+	var q := p.duplicate()
+	q["x_r"] = -float(p["x_r"])
+	if p.has("q_r"):
+		q["q_r"] = -float(p["q_r"])
+	var prof: Array = []
+	for e in profile:
+		var o: Dictionary = e.duplicate()
+		o["r0"] = -float(e["r0"])
+		o["r1"] = -float(e["r1"])
+		if e["kind"] == "arc":
+			o["cr"] = -float(e["cr"])
+			o["cw"] = not bool(e["cw"])
+		prof.append(o)
+	var res := _expand_outer(kind, q, -call_r, call_z, prof, feed)
+	for mv in res["moves"]:
+		mv["from"]["r"] = -float(mv["from"]["r"])
+		mv["to"]["r"] = -float(mv["to"]["r"])
+		if mv.has("arc"):
+			mv["arc"]["cw"] = not bool(mv["arc"]["cw"])
+			mv["arc"]["center"]["r"] = -float(mv["arc"]["center"]["r"])
+	if kind == "G68" or kind == "G81":
+		for k in res["levels"].size():
+			res["levels"][k] = -float(res["levels"][k])
+	for e in res["errors"]:
+		if e["code"] == "cycle_position":
+			e["text"] = ("%s de interior: posición de la herramienta incorrecta. El punto de llamada debe quedar dentro del " +
+				"agujero, por debajo del Ø más pequeño del perfil menos la demasía L, y delante de su principio en Z.") % kind
+		elif e["code"] == "profile_not_monotone":
+			e["text"] = "%s de interior: el perfil debe bajar hacia el eje a medida que va hacia el plato; un perfil con canales o rebajes está %s." % [kind, PHASE2]
+	return res
+
+
+static func _expand_outer(kind: String, p: Dictionary, call_r: float, call_z: float, profile: Array,
 		feed: Dictionary) -> Dictionary:
 	var res := { "moves": [], "errors": [], "warnings": [], "passes": 0, "levels": [] }
 	var sw := kind == "G69" or kind == "G82"
@@ -488,7 +547,7 @@ static func _circle_circle(c1: Dictionary, c2: Dictionary) -> Array:
 # ---------------------------------------------------------------------------------------------------------------
 
 ## Expande G86. p, en mm y con X en radio: x_r y z (punto inicial de la rosca), q_r y r_z (punto final), i
-## (profundidad en radio; positiva, rosca exterior), b (B > 0: penetraciones B, B√2, B√3…; B < 0: pasadas iguales de
+## (profundidad en radio; positiva, rosca exterior; negativa, interior), b (B > 0: penetraciones B, B√2, B√3…; B < 0: pasadas iguales de
 ## |B|), e (incremento mínimo de la penetración con B > 0), d (distancia de seguridad en X, radio), l (demasía del
 ## acabado: L > 0 con el ángulo A, L < 0 radial, L = 0 repite la última pasada), c (paso: C > 0 medido sobre el cono,
 ## C < 0 sobre el eje Z), j (salida: J > 0 en diagonal hasta la distancia de seguridad, J < 0 hasta el final (R, Q)
@@ -500,6 +559,7 @@ static func _circle_circle(c1: Dictionary, c2: Dictionary) -> Array:
 ## Penetración por el flanco (lectura del simulador de la figura de la p. 187): la pasada de profundidad d empieza
 ## desplazada −d·tan A en Z (hacia el plato), así que la herramienta baja paralela al flanco de detrás y corta con el
 ## filo de delante.
+## finish_passes: cuántas veces se da la pasada de acabado (1; el G76 de Fanuc deja elegirlo) y kind, el nombre del ciclo.
 ## Devuelve { moves (IR sin n ni line), errors: [{ code, text }], pitch_z (avance en Z por vuelta), passes, depths }.
 static func expand_thread(p: Dictionary, call_r: float, call_z: float) -> Dictionary:
 	var res := { "moves": [], "errors": [], "pitch_z": 0.0, "passes": 0, "depths": [] }
@@ -523,13 +583,17 @@ static func expand_thread(p: Dictionary, call_r: float, call_z: float) -> Dictio
 	if absf(j) >= absf(dz) - EPS:
 		res["errors"].append({ "code": "cycle_param", "text": "G86: la salida J (%s mm) es tan larga como la rosca (%s mm en Z)." % [_num(absf(j)), _num(absf(dz))] })
 		return res
-	var depth: float = p["i"]
+	var sg := -1.0 if float(p["i"]) < 0.0 else 1.0  # interior: la profundidad crece hacia fuera y la seguridad, hacia el eje
+	var depth := absf(float(p["i"]))
 	var l := float(p.get("l", 0.0))
 	var plan := thread_passes(depth, float(p["b"]), absf(float(p.get("e", 0.0))), l)
 	if not plan["errors"].is_empty():
 		res["errors"] = plan["errors"]
 		return res
 	var depths: Array = plan["depths"]
+	var finishing := maxi(int(p.get("finish_passes", 1)), 1)
+	for k in finishing - 1:
+		depths.append(depth)
 	res["depths"] = depths
 	res["passes"] = depths.size()
 	var a_deg := float(p.get("a_deg", 30.0))
@@ -538,36 +602,36 @@ static func expand_thread(p: Dictionary, call_r: float, call_z: float) -> Dictio
 	var w_deg := float(p.get("w_deg", 0.0))
 	var st := { "moves": res["moves"], "z": call_z, "r": call_r }
 	var az := zs  # punto de aproximación (p. 192)
-	var ar := rs + dd
+	var ar := rs + sg * dd
 	_t_move(st, "rapid", az, ar, {})
 	var rough := depth - absf(l)
 	var n := depths.size()
 	for k in n:
 		var d: float = depths[k]
-		var finish := k == n - 1
+		var finish := k >= n - finishing
 		var shift := -d * ta
 		var infeed := a_deg
 		if finish and l < 0.0:
 			shift = -rough * ta  # acabado con penetración radial desde la última pasada (p. 188)
 			infeed = 0.0
 		var info := { "pitch": pitch_z, "start_deg": w_deg, "sync": true, "pass": k + 1, "passes": n, "depth": d,
-			"total": depth, "kind": "G86", "infeed_deg": infeed }
+			"total": depth, "kind": str(p.get("kind", "G86")), "infeed_deg": infeed }
 		var sz := zs + shift
-		var sr := rs - d
+		var sr := rs - sg * d
 		var ez := ze + shift
-		var er := re - d
+		var er := re - sg * d
 		_t_move(st, "rapid", sz, sr, {})  # a la profundidad de la pasada
 		if absf(j) < EPS:
 			_t_thread(st, ez, er, pitch_z, info)  # rosca ciega: hasta el final y sale en X
-			_t_move(st, "rapid", ez, re + dd, {})
+			_t_move(st, "rapid", ez, re + sg * dd, {})
 		else:
 			var t := (absf(dz) - absf(j)) / absf(dz)
 			_t_thread(st, sz + t * (ez - sz), sr + t * (er - sr), pitch_z, info)  # hasta el punto J
 			if j > 0.0:
-				_t_thread(st, ez, re + dd, pitch_z, info)  # J > 0: en diagonal a la distancia de seguridad
+				_t_thread(st, ez, re + sg * dd, pitch_z, info)  # J > 0: en diagonal a la distancia de seguridad
 			else:
 				_t_thread(st, ez, re, pitch_z, info)  # J < 0: al final de la rosca (R, Q) y luego en X
-				_t_move(st, "rapid", ez, re + dd, {})
+				_t_move(st, "rapid", ez, re + sg * dd, {})
 		_t_move(st, "rapid", az, ar, {})  # vuelta a la distancia D del tramo roscado
 	return res
 
@@ -598,6 +662,51 @@ static func thread_passes(depth: float, b: float, e: float, l: float) -> Diction
 		prev = target
 	out["depths"].append(depth)
 	return out
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# G83: taladrado axial (manual, 9.6, p. 176-178)
+# ---------------------------------------------------------------------------------------------------------------
+
+## Expande G83. p, en mm: x_r y z (punto de comienzo), i (profundidad total, hacia el plato), b (profundidad del primer
+## paso), d (distancia de seguridad en Z), k_s (espera en el fondo, s), h (retroceso tras cada paso; 0: hasta el punto de
+## aproximación), c (a qué distancia del paso anterior acaba la aproximación rápida, 1 si no se programa), l (paso
+## mínimo) y r (factor que reduce cada paso: B, R·B, R²·B…; 1 si no se programa). feed: el avance activo.
+## Devuelve { moves, errors, pecks }.
+static func expand_drill(p: Dictionary, call_r: float, call_z: float, feed: Dictionary) -> Dictionary:
+	var res := { "moves": [], "errors": [], "pecks": [] }
+	var x: float = p["x_r"]
+	var z0: float = p["z"]
+	var total: float = p["i"]
+	var za := z0 + absf(float(p.get("d", 0.0)))
+	var c := float(p.get("c", 1.0))
+	var h := absf(float(p.get("h", 0.0)))
+	var f_r := float(p.get("r", 1.0))
+	var peck: float = p["b"]
+	var st := { "moves": res["moves"], "z": call_z, "r": call_r }
+	_t_move(st, "rapid", za, x, {})
+	var done := 0.0
+	while done < total - EPS:
+		if res["pecks"].size() >= MAX_PASSES:
+			res["errors"].append({ "code": "too_many_passes", "text": "G83: saldrían más de %d pasos; revisa B, L y R." % MAX_PASSES })
+			res["moves"].clear()
+			return res
+		if done > 0.0:
+			_t_move(st, "rapid", minf(z0 - done + c, za), x, {})
+		done = minf(done + peck, total)
+		res["pecks"].append(done)
+		_t_move(st, "feed", z0 - done, x, { "feed": feed.duplicate() })
+		if done < total - EPS:
+			_t_move(st, "rapid", minf(z0 - done + h, za) if h > EPS else za, x, {})
+		peck = maxf(peck * f_r, float(p.get("l", 0.0)))
+		if peck <= EPS:
+			res["errors"].append({ "code": "cycle_param", "text": "G83: el factor R deja el paso en cero; programa un paso mínimo L." })
+			res["moves"].clear()
+			return res
+	if float(p.get("k_s", 0.0)) > 0.0:
+		res["moves"].append({ "type": "dwell", "from": { "r": st["r"], "z": st["z"] }, "to": { "r": st["r"], "z": st["z"] }, "dwell_s": float(p["k_s"]) })
+	_t_move(st, "rapid", za, x, {})
+	return res
 
 
 static func _t_move(st: Dictionary, type: String, z: float, r: float, extra: Dictionary) -> void:
@@ -635,8 +744,7 @@ static func _profile_error(kind: String, e: Dictionary) -> Dictionary:
 		dir = "bajar hacia el eje (Z no decrece mientras X decrece)"
 	var txt := "%s: el perfil debe %s; un perfil con canales o rebajes está %s." % [kind, dir, PHASE2]
 	if kind == "G81" or kind == "G82":
-		txt = ("%s: el tramo del punto inicial (X, Z) al final (Q, R) debe %s, como en la figura del manual; " +
-			"el mecanizado interior está %s.") % [kind, dir, PHASE2]
+		txt = "%s: el tramo del punto inicial (X, Z) al final (Q, R) debe %s, como en la figura del manual." % [kind, dir]
 	var err := { "code": "profile_not_monotone", "text": txt }
 	if int(e.get("n", -1)) >= 0 or int(e.get("line", 0)) > 0:
 		err["n"] = e.get("n", -1)

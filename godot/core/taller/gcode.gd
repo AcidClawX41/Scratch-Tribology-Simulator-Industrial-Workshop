@@ -9,6 +9,8 @@
 ## - G92 S limita las rpm de G96; G04 K espera en centésimas de segundo.
 ## - Fase 2: compensación del radio de la punta G40/G41/G42 (gcode_comp.gd, p. 128-146), roscado electrónico G33
 ##   (p. 92), ciclo de roscado longitudinal G86 (p. 187), subrutinas (SUB)/(RET)/(CALL) y repeticiones (RPT) (p. 289-294).
+## - Interiores: G81, G82, G68, G69 y G86 (I negativa) también por dentro, y taladrado axial G83 (p. 176).
+## - El dialecto Fanuc (options.dialect = "fanucT") lo lee gcode_fanuc.gd y da el mismo IR.
 ## Lo que el simulador todavía no hace da un error «no soportado en este simulador (fase 2)» con el número de bloque
 ## y la línea. Un bloque con errores no se ejecuta, pero el programa sigue: ninguna entrada rompe el intérprete.
 ##
@@ -35,6 +37,7 @@ class Cancel:
 	var on := false
 
 
+const FANUC := "res://core/taller/gcode_fanuc.gd"
 const MAX_MOVES := 100000  # tope de movimientos de un programa (protege de pasos absurdos)
 const MAX_LINES := 50000
 const MAX_EXEC := 100000  # tope de bloques ejecutados (subrutinas, repeticiones y saltos sin fin)
@@ -70,6 +73,7 @@ const CYCLE_WORDS := {
 	"G82": ["X", "Z", "Q", "R", "C", "D", "L", "M", "F", "H"],
 	"G68": ["X", "Z", "C", "D", "L", "M", "K", "F", "H", "S", "E", "Q"],
 	"G69": ["X", "Z", "C", "D", "L", "M", "K", "F", "H", "S", "E", "Q"],
+	"G83": ["X", "Z", "I", "B", "D", "K", "H", "C", "L", "R"],
 	"G86": ["X", "Z", "Q", "R", "K", "I", "B", "E", "D", "L", "C", "J", "A", "W", "V", "M", "H", "U"],
 	"G87": ["X", "Z", "Q", "R", "K", "I", "B", "E", "D", "L", "C", "J", "A", "W", "V", "M", "H", "U"],
 }
@@ -78,7 +82,7 @@ const G_GROUP := {
 	0: "motion", 1: "motion", 2: "motion", 3: "motion", 33: "motion", 4: "dwell", 70: "units", 71: "units",
 	90: "abs", 91: "abs", 92: "g92", 94: "feed", 95: "feed", 96: "css", 97: "css", 151: "diam", 152: "diam",
 	40: "comp", 41: "comp", 42: "comp",
-	68: "cycle", 69: "cycle", 81: "cycle", 82: "cycle", 86: "cycle", 87: "cycle",
+	68: "cycle", 69: "cycle", 81: "cycle", 82: "cycle", 83: "cycle", 86: "cycle", 87: "cycle",
 }
 const M_SUPPORTED := [2, 3, 4, 5, 8, 9, 30]
 ## Instrucciones de alto nivel (capítulo 12) que el simulador no ejecuta, con lo que son.
@@ -131,6 +135,7 @@ var tool_offset := 0
 var coolant := false
 var pos_r := 0.0  # posición programada (sin compensar)
 var pos_z := 0.0
+var thread_code := "G33"  # nombre del roscado bloque a bloque en las lecturas (G32 en Fanuc)
 var ended := false
 var comp_side := 0  # compensación activa: 0 (G40), 41 o 42
 var comp: Comp
@@ -151,8 +156,10 @@ var sub_end := {}  # índice del bloque (SUB n) → índice de su (RET)
 static func parse_program(text: String, dialect: String = "fagor8055t") -> Dictionary:
 	var out := { "blocks": [], "errors": [], "warnings": [] }
 	if not Dialects.DIALECTS.has(dialect):
-		out["errors"].append(_alarm(0, -1, "dialect", "dialecto desconocido «%s»; el simulador ejecuta fagor8055t." % dialect))
+		out["errors"].append(_alarm(0, -1, "dialect", "dialecto desconocido «%s»; el simulador ejecuta fagor8055t y fanucT." % dialect))
 		return out
+	if dialect == "fanucT":
+		return load(FANUC).parse_fanuc(text)
 	var lines := text.split("\n")
 	var lower := false
 	for i in lines.size():
@@ -170,7 +177,7 @@ static func parse_program(text: String, dialect: String = "fagor8055t") -> Dicti
 
 
 ## Interpreta un programa y devuelve la trayectoria. options (todas opcionales):
-## - dialect: "fagor8055t" (el único ejecutable; "fanucT" es solo de contraste).
+## - dialect: "fagor8055t" (por defecto) o "fanucT" (Fanuc 0i-T, sistema A de códigos G).
 ## - tools: { "T1": { "offset": 1 }, … } tabla de herramientas: el corrector asociado a cada T.
 ## - offsets: { 1: { "r": 0.8, "f": 3 }, … } tabla de correctores (D): radio R de la punta y código de forma F
 ##   (manual, 8.2.3, p. 133). Sin ella, la compensación toma D0 (R0 F0) y no desplaza la trayectoria.
@@ -178,12 +185,13 @@ static func parse_program(text: String, dialect: String = "fagor8055t") -> Dicti
 ## - start: { r, z } posición inicial de la punta (mm, r en radio).
 ## - cancel: un Cancel. Para interpretar en otro hilo y dejarlo a medias si el texto vuelve a cambiar.
 static func interpret_program(text: String, options: Dictionary = {}) -> Dictionary:
-	var it = load("res://core/taller/gcode.gd").new()
+	var it = load(FANUC if str(options.get("dialect", "")) == "fanucT" else "res://core/taller/gcode.gd").new()
 	return it._run(text, options)
 
 
 ## Tablas de herramientas y de correctores de una torreta { "1": id de lathe_tools.gd, … }: T1 lleva el corrector D1
-## con el radio de la punta de su plaquita y su código de forma (F3 en las de torneado exterior, F62 en la de roscar).
+## con el radio de la punta de su plaquita y su código de forma (F3 en las de torneado exterior, F62 en la de roscar, F5 en
+## las de mandrinar, F66 en la de roscar por dentro y F0 en las brocas).
 static func turret_options(turret: Dictionary) -> Dictionary:
 	var t := {}
 	var o := {}
@@ -452,6 +460,19 @@ static func _is_digit(c: int) -> bool:
 
 func _run(text: String, options: Dictionary) -> Dictionary:
 	var dialect := str(options.get("dialect", "fagor8055t"))
+	_setup(options)
+	if not Dialects.DIALECTS.has(dialect):
+		errors.append(_alarm(0, -1, "dialect", "dialecto desconocido «%s»; el simulador ejecuta fagor8055t y fanucT." % dialect))
+		return _result()
+	var parsed := parse_program(text, dialect)
+	blocks = parsed["blocks"]
+	errors.append_array(parsed["errors"])
+	warnings.append_array(parsed["warnings"])
+	return _loop(options)
+
+
+## Tablas, máquina y estado inicial del intérprete.
+func _setup(options: Dictionary) -> void:
 	var m_opt: Variant = options.get("machine", {})
 	mach = _machine(m_opt if m_opt is Dictionary else {})
 	var t_opt: Variant = options.get("tools", {})
@@ -473,16 +494,10 @@ func _run(text: String, options: Dictionary) -> Dictionary:
 	comp.out = moves
 	comp.tip_r = pos_r
 	comp.tip_z = pos_z
-	if not Dialects.DIALECTS.has(dialect):
-		errors.append(_alarm(0, -1, "dialect", "dialecto desconocido «%s»; el simulador ejecuta fagor8055t." % dialect))
-		return _result()
-	if not bool(Dialects.DIALECTS[dialect]["executable"]):
-		errors.append(_alarm(0, -1, "dialect_not_executable", "el dialecto %s (%s) es solo una tabla de contraste; el simulador ejecuta programas del Fagor 8055 T." % [dialect, Dialects.DIALECTS[dialect]["name"]]))
-		return _result()
-	var parsed := parse_program(text, dialect)
-	blocks = parsed["blocks"]
-	errors.append_array(parsed["errors"])
-	warnings.append_array(parsed["warnings"])
+
+
+## Ejecuta los bloques leídos, uno detrás de otro, hasta el final del programa.
+func _loop(options: Dictionary) -> Dictionary:
 	_collect_subs()
 	var last_line := 0
 	var end_index := -1
@@ -1012,7 +1027,7 @@ func _motion_move(b: Dictionary, tr: float, tz: float, center: Dictionary, activ
 			# el paso L va a lo largo del eje Z: avance por vuelta sobre la trayectoria = L · longitud / |ΔZ|
 			var f_path := pitch * seg_len / dz if dz > EPS else pitch
 			var thread := { "pitch": pitch, "start_deg": q_deg, "sync": prev_motion != "G33", "pass": 0, "passes": 0,
-				"depth": 0.0, "total": 0.0, "kind": "G33", "infeed_deg": 0.0 }
+				"depth": 0.0, "total": 0.0, "kind": thread_code, "infeed_deg": 0.0 }
 			var el := { "kind": "line", "type": "thread", "z0": pos_z, "r0": pos_r, "z1": tz, "r1": tr,
 				"feed": { "mode": "mmrev", "value": f_path }, "n": b["n"], "line": b["line"],
 				"tail": { "thread": thread, "pass": 4 } }
@@ -1137,6 +1152,9 @@ func _exec_cycle(b: Dictionary, groups: Dictionary) -> void:
 		return
 	if kind == "G86":
 		_exec_thread_cycle(b, groups)
+		return
+	if kind == "G83":
+		_exec_drill_cycle(b, groups)
 		return
 	var allowed: Array = CYCLE_WORDS[kind]
 	var structure := "%s %s" % [kind, " ".join(PackedStringArray(allowed))]
@@ -1280,6 +1298,78 @@ func _append_cycle(b: Dictionary, list: Array) -> void:
 		pos_z = comp.tip_z
 
 
+## G83 X Z I B D K H C L R: ciclo fijo de taladrado axial (manual, 9.6, p. 176-178).
+func _exec_drill_cycle(b: Dictionary, groups: Dictionary) -> void:
+	var kind := "G83"
+	var allowed: Array = CYCLE_WORDS[kind]
+	var structure := "%s %s" % [kind, " ".join(PackedStringArray(allowed))]
+	var par := {}
+	var last := -1
+	for w in b["words"]:
+		if w["letter"] == "G":
+			continue
+		var idx := allowed.find(w["letter"])
+		if idx < 0:
+			_err(b, "cycle_param", "%s no es un parámetro de %s (%s)." % [w["letter"], kind, structure])
+			return
+		if par.has(w["letter"]):
+			_err(b, "duplicate_word", "%s está repetida en el bloque de %s." % [w["letter"], kind])
+			return
+		if idx < last:
+			_err(b, "word_order", "%s fuera de orden: la estructura del bloque es %s (p. 176)." % [w["text"], structure])
+			return
+		last = idx
+		par[w["letter"]] = w
+		if not (_fmt(b, w, 5, 0, false, "K5 (centésimas de segundo)") if w["letter"] == "K" else _fmt(b, w, 5, 5, true, "±5.5")):
+			return
+	for letter in ["X", "Z", "I", "B"]:
+		if not par.has(letter):
+			_err(b, "cycle_param", "%s: falta el parámetro %s (%s)." % [kind, letter, structure])
+			return
+	if par["I"]["value"] == 0.0:
+		_err(b, "cycle_param", "%s: la profundidad I no puede ser 0: el CNC da error (p. 176)." % kind)
+		return
+	if par["I"]["value"] < 0.0:
+		_err(b, "unsupported", "%s con I negativa taladraría hacia el contrapunto: %s." % [kind, PHASE2])
+		return
+	if par["B"]["value"] == 0.0:
+		_err(b, "unsupported", "%s con B0 es roscado con macho (p. 176): %s. Para taladrar, B es la profundidad de cada paso." % [kind, PHASE2])
+		return
+	if par["B"]["negative"]:
+		_err(b, "cycle_param", "%s: el paso B va en positivo (p. 176)." % kind)
+		return
+	if comp_side != 0:
+		_err(b, "unsupported", "%s con la compensación G41/G42 activa: %s. Anúlala con G40 antes del ciclo." % [kind, PHASE2])
+		return
+	var n_inches: bool = groups.get("units", 70 if inches else 71) == 70
+	var n_diam: bool = groups.get("diam", 151 if diameter else 152) == 151
+	var n_per_rev: bool = groups.get("feed", 95 if per_rev else 94) == 95
+	var unit := INCH if n_inches else 1.0
+	var p := { "x_r": par["X"]["value"] * unit / (2.0 if n_diam else 1.0), "z": par["Z"]["value"] * unit,
+		"i": par["I"]["value"] * unit, "b": par["B"]["value"] * unit }
+	for pair in [["D", "d"], ["H", "h"], ["C", "c"], ["L", "l"]]:
+		if par.has(pair[0]):
+			p[pair[1]] = par[pair[0]]["value"] * unit
+	if par.has("K"):
+		p["k_s"] = par["K"]["value"] / 100.0
+	if par.has("R") and par["R"]["value"] > 0.0:
+		p["r"] = par["R"]["value"]
+	if n_per_rev and (spindle == "stop" or (css and css_vc <= 0.0) or (not css and rpm <= 0.0)):
+		_err(b, "feed_per_rev_spindle_stopped", "%s con avance en mm/rev (G95) y el cabezal parado o sin velocidad: arranca el cabezal (M03 y una S) antes del ciclo." % kind)
+		return
+	if css:
+		_warn(b, "drill_css", "%s con G96: en el eje el diámetro es 0 y el cabezal se iría al tope de rpm. Para taladrar, G97 S (rpm fijas)." % kind, true)
+	var res := Cycles.expand_drill(p, pos_r, pos_z, _feed_now(b, feed, n_per_rev))
+	if not res["errors"].is_empty():
+		for e in res["errors"]:
+			errors.append(_alarm(b["line"], b["n"], str(e["code"]), str(e["text"])))
+		return
+	inches = n_inches
+	diameter = n_diam
+	per_rev = n_per_rev
+	_append_cycle(b, res["moves"])
+
+
 ## G86 X Z Q R K I B E D L C J A W V M H U: ciclo fijo de roscado longitudinal (manual, 9.9, p. 187-192).
 func _exec_thread_cycle(b: Dictionary, groups: Dictionary) -> void:
 	var kind := "G86"
@@ -1335,9 +1425,6 @@ func _exec_thread_cycle(b: Dictionary, groups: Dictionary) -> void:
 	var c_val: float = par["C"]["value"]
 	if i_val == 0.0:
 		_err(b, "cycle_param", "%s: la profundidad I no puede ser 0: el CNC da error (p. 187)." % kind)
-		return
-	if i_val < 0.0:
-		_err(b, "unsupported", "%s con I negativa (rosca interior, p. 187): %s; el torno simulado no tiene barras de interior." % [kind, PHASE2])
 		return
 	if b_val == 0.0:
 		_err(b, "cycle_param", "%s: el paso de profundidad B no puede ser 0: el CNC da error (p. 188)." % kind)
@@ -1516,7 +1603,7 @@ func _profile(cb: Dictionary, s_lab: int, e_lab: int, r0: float, z0: float, p_in
 
 ## Página del manual (Ref. 1110) donde empieza cada ciclo.
 static func _cycle_page(kind: String) -> int:
-	return { "G68": 154, "G69": 161, "G81": 168, "G82": 172, "G86": 187, "G87": 193 }.get(kind, 0)
+	return { "G68": 154, "G69": 161, "G81": 168, "G82": 172, "G83": 176, "G86": 187, "G87": 193 }.get(kind, 0)
 
 
 func _unsupported_g(b: Dictionary, g: int) -> void:
@@ -1614,7 +1701,7 @@ func _event(b: Dictionary, type: String, extra: Dictionary) -> void:
 ## Movimiento de un ciclo con las claves en el orden del IR (n, line, type, from, to, …).
 static func _ordered(mv: Dictionary) -> Dictionary:
 	var o := { "n": mv["n"], "line": mv["line"], "type": mv["type"], "from": mv["from"], "to": mv["to"] }
-	for k in ["arc", "feed", "thread", "pass"]:
+	for k in ["arc", "feed", "thread", "pass", "dwell_s"]:
 		if mv.has(k):
 			o[k] = mv[k]
 	return o

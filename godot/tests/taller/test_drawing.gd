@@ -112,7 +112,7 @@ func test_planos_coherentes_con_el_contrato() -> void:
 			var zm := (float(f["z_from"]) + float(f["z_to"])) / 2.0
 			match str(f["kind"]):
 				"diameter":
-					var dia := 2.0 * Drawing.nominal_radius(d, zm)
+					var dia := 2.0 * (Drawing.bore_radius(d, zm) if f.get("inner", false) else Drawing.nominal_radius(d, zm))
 					assert_near(dia, f["nominal"], 1e-12, 0.0, "%s: el contorno tiene ese diámetro" % f["id"])
 				"cone":
 					var d_to := 2.0 * Drawing.nominal_radius(d, f["z_to"] + 1e-6)

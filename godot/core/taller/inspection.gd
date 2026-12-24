@@ -25,6 +25,9 @@
 ##   - Ra: regla del 16 % de ISO 4288 (la superficie es buena si no más del 16 % de las medidas supera el límite),
 ##     solo con los anillos mecanizados (ring_pass ≥ 1) y con material. «measured» es el percentil 84 de sus Ra:
 ##     measured ≤ required ⇔ regla cumplida (con la holgura de redondeo del float32 de ring_ra).
+##   - Agujero (piezas con bore en el plano): se mide en espejo (ρ = r del bruto − r) con las mismas funciones: la cresta más
+##     alta de ρ es el diámetro más pequeño, que es lo que tocan los palpadores de un micrómetro de interiores. Las
+##     medidas se devuelven en diámetros reales y sus mapas van aparte: bore_deviation_map y bore_state.
 ##   - deviation_map: desviación radial de cada anillo respecto al nominal (µm; + sobra material, − pasado). Donde
 ##     el nominal cambia dentro del anillo (escalones, chaflanes) se compara con el intervalo nominal del anillo,
 ##     para que un medio anillo de diferencia de rejilla no pinte un falso error.
@@ -65,6 +68,102 @@ static func inspect_part(profile: Dictionary, drawing: Dictionary) -> Dictionary
 		"n": r.size(),
 	}
 	var face := _face_z(ctx, drawing)
+	var mirror := Drawing.bore_mirror(drawing)
+	var outer := drawing
+	if not mirror.is_empty():
+		outer = drawing.duplicate()
+		outer["features"] = drawing["features"].filter(func(f: Dictionary) -> bool: return not f.get("inner", false))
+		outer["ra"] = drawing["ra"].filter(func(z: Dictionary) -> bool: return not z.get("inner", false))
+		if drawing.get("thread", {}).get("inner", false):
+			outer.erase("thread")
+	var m := _measure(ctx, outer, face, profile.get("ring_ra"), profile.get("ring_pass"))
+	var inner := {}
+	if not mirror.is_empty():
+		inner = _measure_bore(ctx, profile, mirror, face)
+	var features: Array[Dictionary] = []
+	for f in drawing["features"]:
+		features.append((inner if f.get("inner", false) else m)["results"][f["id"]])
+	var ra: Array[Dictionary] = m["ra"]
+	if not inner.is_empty():
+		ra.append_array(inner["ra"])
+	var passed := true
+	var got := 0.0
+	var total := 0.0
+	for f in features:
+		passed = passed and f["ok"]
+		var w := 2.0 if f["kind"] == "diameter" else 1.0
+		total += w
+		got += w * _credit(f["ok"], f["measured"], f["lower"], f["upper"])
+	for z in ra:
+		passed = passed and z["ok"]
+		total += 1.0
+		got += _credit(z["ok"], z["measured"], 0.0, z["required"])
+	var score := Js.js_round(100.0 * got / total) / 10.0 if total > 0.0 else 0.0
+	var thread: Dictionary = m["thread"]
+	if thread.is_empty() and not inner.is_empty():
+		thread = inner["thread"]
+	var out := {
+		"features": features,
+		"ra": ra,
+		"deviation_map": m["map"],
+		"ring_state": m["state"],
+		"face_z": face,
+		"center_nipple": _center_nipple(ctx, face),
+		"thread": thread if not thread.is_empty() else null,
+		"passed": passed,
+		"score": score,
+	}
+	if not inner.is_empty():
+		out["bore_deviation_map"] = inner["map"]
+		out["bore_state"] = inner["state"]
+	return out
+
+
+## El agujero medido en espejo y devuelto a diámetros reales.
+static func _measure_bore(ctx: Dictionary, profile: Dictionary, mirror: Dictionary, face: float) -> Dictionary:
+	var r0: float = mirror["r0"]
+	var n: int = ctx["n"]
+	var r: PackedFloat64Array = ctx["r"]
+	var ri: PackedFloat64Array = profile.get("ri", PackedFloat64Array())
+	var rho := PackedFloat64Array()
+	rho.resize(n)
+	for i in n:
+		var b := ri[i] if i < ri.size() else 0.0
+		rho[i] = r0 - b if r[i] > b + R_EPS else 0.0  # sin pared no hay agujero que medir
+	var sub := { "z0": ctx["z0"], "dz": ctx["dz"], "r": rho, "n": n }
+	var out := _measure(sub, mirror, face, profile.get("ri_ra"), profile.get("ri_pass"))
+	var d0 := 2.0 * r0
+	for f in mirror["features"]:
+		var res: Dictionary = out["results"][f["id"]]
+		res["inner"] = true
+		if not Drawing.MIRROR_KINDS.has(f["kind"]):
+			continue
+		res["kind"] = Drawing.MIRROR_KINDS[f["kind"]]  # el cambio de nombre es simétrico
+		var up: float = res["upper"]
+		res["upper"] = d0 - float(res["lower"])
+		res["lower"] = d0 - up
+		for k in ["measured", "nominal", "measured_from", "nominal_from"]:
+			if res.has(k):
+				res[k] = d0 - float(res[k])
+		res["deviation_um"] = -float(res["deviation_um"])
+		if res.has("measured_min"):
+			var lo: float = res["measured_min"]
+			res["measured_min"] = d0 - float(res["measured_max"])
+			res["measured_max"] = d0 - lo
+	var th: Dictionary = out["thread"]
+	if not th.is_empty():
+		var major: float = th["major"]
+		th["major"] = d0 - float(th["minor"])
+		th["minor"] = d0 - major
+		th["d2"] = d0 - float(th["d2"])
+		th["inner"] = true
+	for z in out["ra"]:
+		z["inner"] = true
+	return out
+
+
+## Mide un perfil contra un plano: { results (por id), ra, map, state, thread }.
+static func _measure(ctx: Dictionary, drawing: Dictionary, face: float, ring_ra: Variant, ring_pass: Variant) -> Dictionary:
 	var results := {}
 	var cyl_r := {}
 	var thread := {}
@@ -88,39 +187,14 @@ static func inspect_part(profile: Dictionary, drawing: Dictionary) -> Dictionary
 					thread = _thread(ctx, drawing, face)
 				results[f["id"]] = _result(f, float(thread.get(THREAD_KINDS[f["kind"]], NAN)))
 	var maps := _maps(ctx, drawing, results)
-	var features: Array[Dictionary] = []
-	for f in drawing["features"]:
-		var res: Dictionary = results[f["id"]]
+	for id in results:
+		var res: Dictionary = results[id]
 		res.erase("local")
 		res.erase("map_local")
 		res.erase("cyl_r")
 		res.erase("zone")
-		features.append(res)
-	var ra := _ra(ctx, profile.get("ring_ra"), profile.get("ring_pass"), drawing)
-	var passed := true
-	var got := 0.0
-	var total := 0.0
-	for f in features:
-		passed = passed and f["ok"]
-		var w := 2.0 if f["kind"] == "diameter" else 1.0
-		total += w
-		got += w * _credit(f["ok"], f["measured"], f["lower"], f["upper"])
-	for z in ra:
-		passed = passed and z["ok"]
-		total += 1.0
-		got += _credit(z["ok"], z["measured"], 0.0, z["required"])
-	var score := Js.js_round(100.0 * got / total) / 10.0 if total > 0.0 else 0.0
-	return {
-		"features": features,
-		"ra": ra,
-		"deviation_map": maps["map"],
-		"ring_state": maps["state"],
-		"face_z": face,
-		"center_nipple": _center_nipple(ctx, face),
-		"thread": thread if not thread.is_empty() else null,
-		"passed": passed,
-		"score": score,
-	}
+	return { "results": results, "ra": _ra(ctx, ring_ra, ring_pass, drawing), "map": maps["map"], "state": maps["state"],
+		"thread": thread }
 
 
 # --- rejilla ----------------------------------------------------------------------------------------------------

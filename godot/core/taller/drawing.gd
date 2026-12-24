@@ -17,13 +17,16 @@
 ##     torneado antes de roscar, y la banda de tolerancia va del fondo mínimo al exterior máximo.
 ##   - thread (si la pieza tiene rosca): { designation, pitch_mm, d_mm, d2_mm, d3_mm, h3_mm, z_from, z_to, source }.
 ##   - ra: zonas { zone, z_from, z_to, required_um, general } (general = sale de la nota general del plano).
+##   - bore (si la pieza tiene agujero): el contorno del agujero desde la cara hasta su fondo, con los mismos tramos (r es
+##     el radio del agujero). Las cotas y las zonas de Ra de dentro llevan inner = true. bore_mirror() da el agujero
+##     como si fuera una pieza por fuera (ρ = r del bruto − r): el material queda siempre por debajo de la superficie.
 ## Coordenadas del torno (CONTRATOS.md): Z = 0 en la cara acabada y la pieza en Z < 0; r en radio.
 ## Rejilla del perfil: el anillo i está en z = z0 + i·dz (ver profile_grid()).
 extends RefCounted
 
 const NO_PLAN := -1.0  # radio de la banda de un anillo que el plano no acota (igual que lathe_mesh.gd)
 const ISO286_SOURCE := (
-	"ISO 286-2:2010, tabla 1 (valores de ISO 286-1:2010) y figura 2 (h: es = 0, ei = −IT; js: ±IT/2)"
+	"ISO 286-2:2010, tabla 1 (valores de ISO 286-1:2010) y figura 2 (h: es = 0, ei = −IT; js: ±IT/2; H: EI = 0, ES = IT)"
 )
 const ISO2768_SOURCE := (
 	"ISO 2768-1:1989, tabla 1 (longitudes, también radios interiores) y tabla 2 (aristas: chaflanes y radios "
@@ -33,6 +36,11 @@ const ISO965_SOURCE := (
 	"ISO 965-1 (rosca métrica ISO, clase 6g: desviación fundamental es = −(15 + 11·P) µm; Td(6) = 335 µm y "
 	+ "Td2(6) = 170 µm para M20×2,5), con los límites de M20×2,5-6g de ASME B1.13M vía AmesWeb: d 19,958/19,623, "
 	+ "d2 18,334/18,164, d3 16,891/16,624; perfil básico de ISO 68-1 (H = 0,866·P, h3 = 0,6134·P)"
+)
+const ISO965_INNER_SOURCE := (
+	"ISO 965-1 (rosca interior, clase 6H: EI = 0; TD1(6) = 300 µm y TD2(6) = 200 µm para M30×1,5): D1 28,376/28,676 y "
+	+ "D2 29,026/29,226; perfil básico de ISO 68-1. D no lleva máximo en la norma: aquí, el vértice agudo del filete "
+	+ "(D + 2·H/8), que ninguna plaquita pasa"
 )
 ## Error de paso admisible (derivado): ISO 965-1 no tolera el paso aparte, lo absorbe Td2; el diámetro equivalente de
 ## un error de paso ΔP en una rosca de 60° es 1,732·ΔP (cot 30°), así que ΔP ≤ Td2/1,732.
@@ -80,8 +88,8 @@ static func it_um(grade: int, nominal_mm: float) -> float:
 	return NAN
 
 
-## Clase de tolerancia de un eje, como «h9» o «js9»: { upper_um, lower_um, it_um, code, source }. {} si no se
-## conoce la letra o el grado. Solo h y js (las del prototipo). js es ±IT/2 exacto, sin redondear los IT impares.
+## Clase de tolerancia de un eje, como «h9» o «js9», o de un agujero, «H8»: { upper_um, lower_um, it_um, code, source }. {} si no se
+## conoce la letra o el grado. Solo h, js y H (las de los planos). js es ±IT/2 exacto, sin redondear los IT impares.
 static func shaft_tolerance(code: String, nominal_mm: float) -> Dictionary:
 	var letter := code.rstrip("0123456789")
 	var grade_text := code.substr(letter.length())
@@ -91,6 +99,8 @@ static func shaft_tolerance(code: String, nominal_mm: float) -> Dictionary:
 	if is_nan(it):
 		return {}
 	match letter:
+		"H":
+			return { "upper_um": it, "lower_um": 0.0, "it_um": it, "code": code, "source": ISO286_SOURCE }
 		"h":
 			return { "upper_um": 0.0, "lower_um": -it, "it_um": it, "code": code, "source": ISO286_SOURCE }
 		"js":
@@ -159,10 +169,10 @@ static func tolerance_band(drawing: Dictionary, z0: float, dz: float, n: int) ->
 	return { "z0": z0, "dz": dz, "r_min": r_min, "r_max": r_max }
 
 
-## Los planos de las piezas de ejemplo: A y B de CONTRATOS.md y C de la fase 2 (se construyen en cada llamada: el
+## Los planos de las piezas de ejemplo: A y B de CONTRATOS.md, C de la fase 2 y D, con interior (se construyen en cada llamada: el
 ## diccionario es del que lo pide).
 static func drawings() -> Array[Dictionary]:
-	return [drawing_a(), drawing_b(), drawing_c()]
+	return [drawing_a(), drawing_b(), drawing_c(), drawing_d()]
 
 
 static func get_drawing(id: String) -> Dictionary:
@@ -307,6 +317,147 @@ static func drawing_c() -> Dictionary:
 	}
 
 
+## Pieza D · casquillo roscado de C45E, el trabajo de interior: bruto Ø50 × 70 con 25 mm en el plato. Por fuera, chaflán
+## 1×45° y Ø46 h9 hasta Z−35. Por dentro, taladro Ø22 (fondo a 118°), asiento de la rosca M30×1,5-6H con 16 mm de rosca
+## completa como mínimo y Ø25 H8 (Ra 1,6) de Z−22 a Z−36. El tronzado a 35 mm no está en el programa.
+static func drawing_d() -> Dictionary:
+	var p := 1.5
+	var h := 0.8660254037844386 * p
+	var d := 30.0
+	var d2 := d - 0.75 * h
+	var d1 := d - 1.25 * h
+	var t_d := { "upper_um": roundf(250.0 * h), "lower_um": 0.0, "code": "6H (mín.)", "source": ISO965_INNER_SOURCE }
+	var t_d2 := { "upper_um": 200.0, "lower_um": 0.0, "code": "6H", "source": ISO965_INNER_SOURCE }
+	var t_d1 := { "upper_um": 300.0, "lower_um": 0.0, "code": "6H", "source": ISO965_INNER_SOURCE }
+	var inner := { "inner": true }
+	return {
+		"id": "D",
+		"name": "Casquillo roscado",
+		"material": "c45e",
+		"stock": { "d_mm": 50.0, "length_mm": 70.0, "in_chuck_mm": 25.0, "face_allowance_mm": 1.0 },
+		"general_tolerance": "ISO 2768-m",
+		"ra_general_um": 3.2,
+		"contour": [
+			{ "kind": "line", "z_hi": 0.0, "z_lo": -1.0, "r_hi": 22.0, "r_lo": 23.0 },
+			{ "kind": "line", "z_hi": -1.0, "z_lo": -35.0, "r_hi": 23.0, "r_lo": 23.0 },
+			{ "kind": "line", "z_hi": -35.0, "z_lo": -70.0, "r_hi": 25.0, "r_lo": 25.0, "raw": true },
+		],
+		"bore": [
+			{ "kind": "line", "z_hi": 0.0, "z_lo": -1.0, "r_hi": 15.25, "r_lo": 14.25, "thread": true },
+			{ "kind": "line", "z_hi": -1.0, "z_lo": -19.5, "r_hi": 14.25, "r_lo": 14.25, "thread": true },
+			{ "kind": "line", "z_hi": -19.5, "z_lo": -22.0, "r_hi": 14.25, "r_lo": 14.25 },
+			{ "kind": "line", "z_hi": -22.0, "z_lo": -36.0, "r_hi": 12.5, "r_lo": 12.5 },
+			{ "kind": "line", "z_hi": -36.0, "z_lo": -40.0, "r_hi": 11.0, "r_lo": 11.0, "raw": true },
+			{ "kind": "line", "z_hi": -40.0, "z_lo": -46.6, "r_hi": 11.0, "r_lo": 0.0, "raw": true },
+		],
+		"thread": {
+			"designation": "M30×1,5-6H", "inner": true, "pitch_mm": p, "d_mm": d, "d2_mm": d2, "d3_mm": d1, "h3_mm": 0.625 * h,
+			"d_max_mm": d + float(t_d["upper_um"]) / 1000.0, "d3_min_mm": d1, "z_from": 0.0, "z_to": -19.5, "source": ISO965_INNER_SOURCE,
+		},
+		"features": [
+			_feature("D-CH1", "chamfer", "Chaflán 1×45°", 1.0, 0.0, -1.0, general_tolerance("edge", 1.0), { "angle_deg": 45.0 }),
+			_feature("D-D46", "diameter", "Ø46 h9", 46.0, 0.0, -35.0, shaft_tolerance("h9", 46.0)),
+			_feature("D-L35", "length", "35 (cara-fin del Ø46)", 35.0, 0.0, -35.0, general_tolerance("linear", 35.0)),
+			_feature("D-B25", "diameter", "Agujero Ø25 H8", 25.0, -22.0, -36.0, shaft_tolerance("H8", 25.0), inner),
+			_feature("D-M30-D1", "thread_minor", "M30 D1 (Ø menor)", d1, 0.0, -19.5, t_d1, inner),
+			_feature("D-M30-D2", "thread_pitch_diameter", "M30 D2 (Ø medio)", d2, 0.0, -19.5, t_d2, inner),
+			_feature("D-M30-D", "thread_major", "M30 D (Ø mayor)", d, 0.0, -19.5, t_d, inner),
+			_feature("D-M30-P", "thread_pitch", "M30 P (paso)", p, 0.0, -19.5, { "upper_um": 115.0, "lower_um": -115.0,
+				"code": "TD2/1,732", "source": "Derivado de ISO 965-1, como en la pieza C: 0,200/1,732 = 0,115 mm" }, inner),
+			_feature("D-M30-L", "thread_length", "Rosca completa (mín. 16)", 16.0, 0.0, -19.5,
+				{ "upper_um": 4000.0, "lower_um": 0.0, "code": "mín. 16", "source": "Cota del plano de la pieza D" }, inner),
+			_feature("D-L22", "length", "22 (cara-fondo del asiento)", 22.0, 0.0, -22.0, general_tolerance("linear", 22.0), inner),
+			_feature("D-L36", "length", "36 (cara-fin del Ø25)", 36.0, 0.0, -36.0, general_tolerance("linear", 36.0), inner),
+		],
+		"ra": [
+			{ "zone": "D-D46", "z_from": -1.0, "z_to": -35.0, "required_um": 3.2, "general": true },
+			{ "zone": "D-B25", "z_from": -22.0, "z_to": -36.0, "required_um": 1.6, "general": false, "inner": true },
+		],
+		"source": "Pieza D (docs/taller/torno-interior-fanuc.md): diseño propio para practicar interiores. Rosca: ISO 68-1 e "
+			+ "ISO 965-1 (6H). Agujero: ISO 286 (H8). El resto: ISO 2768-m.",
+	}
+
+
+# --- agujero ----------------------------------------------------------------------------------------------------
+
+
+## El agujero de una pieza visto en espejo, ρ = r0 − r, como un plano por fuera: mismo formato que un plano, con r0 (el
+## radio del bruto). Sirve para medirlo y acotarlo con las mismas funciones. {} si la pieza es maciza.
+static func bore_mirror(drawing: Dictionary) -> Dictionary:
+	if not drawing.has("bore"):
+		return {}
+	var r0: float = float(drawing["stock"]["d_mm"]) / 2.0
+	var d0 := 2.0 * r0
+	var contour: Array = []
+	for s in drawing["bore"]:
+		var o: Dictionary = s.duplicate()
+		if s["kind"] == "arc":
+			o["cr"] = r0 - float(s["cr"])
+			o["concave"] = not bool(s.get("concave", true))
+		else:
+			o["r_hi"] = r0 - float(s["r_hi"])
+			o["r_lo"] = r0 - float(s["r_lo"])
+		contour.append(o)
+	var bottom: float = contour[-1]["z_lo"]
+	var g := profile_grid(drawing)
+	contour.append({ "kind": "line", "z_hi": bottom, "z_lo": g["z0"], "r_hi": r0, "r_lo": r0, "raw": true })
+	var features: Array = []
+	for f in drawing["features"]:
+		if not f.get("inner", false):
+			continue
+		var o: Dictionary = f.duplicate(true)
+		if MIRROR_KINDS.has(f["kind"]):
+			o["kind"] = MIRROR_KINDS[f["kind"]]
+			o["nominal"] = d0 - float(f["nominal"])
+			o["tol"] = { "upper_um": -float(f["tol"]["lower_um"]), "lower_um": -float(f["tol"]["upper_um"]) }
+			if f.has("nominal_from"):
+				o["nominal_from"] = d0 - float(f["nominal_from"])
+		features.append(o)
+	var out := { "id": drawing["id"], "r0": r0, "general_tolerance": drawing.get("general_tolerance", "ISO 2768-m"),
+		"stock": drawing["stock"], "contour": contour, "features": features, "ra": [] }
+	for z in drawing["ra"]:
+		if z.get("inner", false):
+			out["ra"].append(z)
+	if drawing.get("thread", {}).get("inner", false):
+		var t: Dictionary = drawing["thread"].duplicate()
+		t["d_max_mm"] = d0 - float(t["d3_min_mm"])
+		t["d3_min_mm"] = d0 - float(drawing["thread"]["d_max_mm"])
+		out["thread"] = t
+	return out
+
+
+## Cotas de diámetro que cambian de lado en el espejo: la cresta de una rosca interior es su Ø menor.
+const MIRROR_KINDS := {
+	"diameter": "diameter", "cone": "cone", "thread_major": "thread_minor", "thread_minor": "thread_major",
+	"thread_pitch_diameter": "thread_pitch_diameter",
+}
+
+
+## Radio nominal del agujero en z (mm); 0 donde la pieza es maciza o fuera de ella.
+static func bore_radius(drawing: Dictionary, z: float) -> float:
+	var out := INF
+	for s in drawing.get("bore", []):
+		if z <= float(s["z_hi"]) + EPS and z >= float(s["z_lo"]) - EPS:
+			out = minf(out, segment_radius(s, z))
+	return out if is_finite(out) else 0.0
+
+
+## Banda de tolerancia del agujero por anillo, en radio real: { z0, dz, r_min, r_max }. {} si la pieza es maciza.
+static func bore_band(drawing: Dictionary, z0: float, dz: float, n: int) -> Dictionary:
+	var m := bore_mirror(drawing)
+	if m.is_empty():
+		return {}
+	var b := tolerance_band(m, z0, dz, n)
+	var r0: float = m["r0"]
+	for i in n:
+		if b["r_min"][i] < 0.0:
+			continue
+		var lo: float = r0 - b["r_max"][i]
+		b["r_max"][i] = r0 - b["r_min"][i]
+		b["r_min"][i] = lo
+	return b
+
+
 static func _feature(id: String, kind: String, label: String, nominal: float, z_from: float, z_to: float,
 		tol: Dictionary, extra: Dictionary = {}) -> Dictionary:
 	var f := {
@@ -418,4 +569,17 @@ static func make_profile(drawing: Dictionary, dz: float = DZ_DEFAULT, ra_um: flo
 		var machined := r[i] < stock_r - EPS
 		ring_ra[i] = ra_um if machined and r[i] > EPS else 0.0
 		ring_pass[i] = 2 if machined else 0
-	return { "z0": z0, "dz": dz, "r": r, "ring_ra": ring_ra, "ring_pass": ring_pass, "dirty": Vector2i(0, count - 1) }
+	var out := { "z0": z0, "dz": dz, "r": r, "ring_ra": ring_ra, "ring_pass": ring_pass, "dirty": Vector2i(0, count - 1) }
+	if drawing.has("bore"):
+		var ri := PackedFloat64Array()
+		var ri_ra := PackedFloat32Array()
+		var ri_pass := PackedByteArray()
+		ri.resize(count)
+		ri_ra.resize(count)
+		ri_pass.resize(count)
+		for i in count:
+			ri[i] = bore_radius(drawing, z0 + i * dz)
+			ri_ra[i] = ra_um if ri[i] > EPS else 0.0
+			ri_pass[i] = 2 if ri[i] > EPS else 0
+		out.merge({ "ri": ri, "ri_ra": ri_ra, "ri_pass": ri_pass })
+	return out

@@ -265,6 +265,8 @@ func test_cada_alarma_lleva_su_n() -> void:
 		"FEED_SPINDLE_STOPPED": [C80_08, {}, [g0(20, 54.0, 2.0), g1(48, 46.0, -10.0, 0.2), end(90)], 48],
 		"OVERLOAD": [C80_08, {}, [css(10, 250.0, 3000.0), g0(20, 40.0, 2.0), g1(49, 40.0, -30.0, 0.5), end(90)], 49],
 		"TOOL_UNKNOWN": [C80_08, {}, [sp(10, 800.0), { "n": 51, "line": 51, "type": "tool", "tool": { "id": "T9", "offset": 9 } }, g0(60, 60.0, 5.0), end(90)], 51],
+		"DRILL_OFF_AXIS": ["DIN345-HSS/D20", {}, [sp(10, 400.0), g0(20, 6.0, 2.0), g1(52, 6.0, -5.0, 0.1), end(90)], 52],
+		"DRILL_FLUTES": ["DIN345-HSS/D10", { "length": 125.0, "clamp": 20.0 }, [sp(10, 900.0), g0(20, 0.0, 2.0), g1(53, 0.0, -87.6, 0.2), end(90)], 53],
 		"RPM_LIMIT": [C80_08, {}, [sp(51, 5000.0), g0(20, 60.0, 10.0), end(90)], 51],
 	}
 	for code in Lathe.ALARMS:

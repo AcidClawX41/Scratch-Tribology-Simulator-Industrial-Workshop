@@ -50,8 +50,9 @@ const JOG_STEPS := [0.001, 0.01, 0.1, 1.0]
 ## En manual, la punta empieza a esta distancia (mm) del bruto en radio y delante de la cara: cerca, pero sin tocar.
 const MANUAL_START_GAP_MM := 5.0
 ## Programas de ejemplo y la pieza (bruto y plano) que mecanizan.
-const PROGRAM_PIECE := { "pieza_a": "A", "pieza_b": "B", "pieza_a_g42": "A", "pieza_b_g42": "B", "pieza_c": "C", "errores": "A" }
-const PROGRAM_IDS := ["pieza_a", "pieza_b", "pieza_a_g42", "pieza_b_g42", "pieza_c", "errores"]
+const PROGRAM_PIECE := { "pieza_a": "A", "pieza_b": "B", "pieza_a_g42": "A", "pieza_b_g42": "B", "pieza_c": "C",
+	"pieza_d": "D", "fanuc_a": "A", "fanuc_d": "D", "errores": "A" }
+const PROGRAM_IDS := ["pieza_a", "pieza_b", "pieza_a_g42", "pieza_b_g42", "pieza_c", "pieza_d", "fanuc_a", "fanuc_d", "errores"]
 ## Discos y chapas de la radial que la escena 3D sabe dibujar (CONTRATOS.md): las 4 carrocerías del laboratorio y
 ## las 2 piezas de rescate.
 const RADIAL_DISCS := ["fino_1mm", "grueso_3mm", "diamante", "laminas"]

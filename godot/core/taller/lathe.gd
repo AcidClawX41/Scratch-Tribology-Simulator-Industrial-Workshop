@@ -24,6 +24,10 @@
 ## círculo de la punta y envolventes convexas de plaquita y portaherramientas) contra el material, el plato y el
 ## contrapunto. Si toca algo, la herramienta se detiene en el primer contacto con la alarma, por grande que sea el paso.
 ##
+## Interior. Con una broca o una barra de interior montada (lathe_tools.gd, INNER_TOOLS y DRILLS) corta la pared del
+## agujero: lathe_bore.gd lleva el radio interior ri(z) de cada anillo con este mismo modelo visto en espejo. Los
+## movimientos, el cabezal, la potencia y las alarmas son los de aquí.
+##
 ## Potencia. Volumen arrancado en cada vuelta ΔV = Σ π(r² − r'²)·dz y Pc = kc·ΔV/Δt con Δt = 60/n (una vuelta). kc sale
 ## del modelo de corte inyectado: Callable(work_id, tool_id, h_mm, b_mm, vc) -> { kc, fc_n }, con h = f·sen κr y
 ## b = ap/sen κr (κr efectivo, lathe_tools.kr_eff_deg). ap es la extensión del material arrancado en esa vuelta medida
@@ -64,6 +68,9 @@ const CIRCLE_STEP_DEG := 5.0  # polígono inscrito del círculo de la punta en l
 const FEED_REV_LIMIT := 2.0  # avance por vuelta máximo, en múltiplos del máximo de catálogo de la plaquita: por encima
 # el modelo de una sección por vuelta ya no vale (entre vuelta y vuelta la herramienta atravesaría material sin cortar)
 
+const INNER_KSP := 1.2  # factor de proceso de kc al mandrinar, roscar por dentro y taladrar (Tabellenbuch Zerspantechnik)
+const DRILL_AXIS_TOL := 0.02  # mm: descentrado de la broca a partir del cual rompería
+
 const PASS_RAW := 0
 const PASS_ROUGH := 1
 const PASS_FINISH := 2
@@ -83,6 +90,8 @@ const ALARMS := {
 	"FEED_SPINDLE_STOPPED": { "halt": true, "title": "Avance con el cabezal parado" },
 	"OVERLOAD": { "halt": true, "title": "Sobrecarga del cabezal" },
 	"RPM_LIMIT": { "halt": false, "title": "Límite de revoluciones" },
+	"DRILL_OFF_AXIS": { "halt": true, "title": "Broca fuera del eje" },
+	"DRILL_FLUTES": { "halt": false, "title": "La viruta no puede salir" },
 	"TOOL_UNKNOWN": { "halt": true, "title": "Herramienta que no está en la torreta" },
 }
 
@@ -114,6 +123,7 @@ const MACHINES := {
 const STOCKS := {
 	"A": { "name": "Eje escalonado (pieza A)", "work_id": "c45e", "work_kind": "acero", "d": 50.0, "length": 85.0, "clamp": 25.0, "face_z": 1.0, "surface": "laminado", "tailstock": false },
 	"B": { "name": "Bulón (pieza B)", "work_id": "al6082_t6", "work_kind": "aluminio", "d": 40.0, "length": 70.0, "clamp": 20.0, "face_z": 1.0, "surface": "estirado", "tailstock": false },
+	"D": { "name": "Casquillo roscado (pieza D)", "work_id": "c45e", "work_kind": "acero", "d": 50.0, "length": 70.0, "clamp": 25.0, "face_z": 1.0, "surface": "laminado", "tailstock": false },
 	"C": { "name": "Tornillo M20×2,5 (pieza C)", "work_id": "c45e", "work_kind": "acero", "d": 30.0, "length": 75.0, "clamp": 25.0, "face_z": 1.0, "surface": "laminado", "tailstock": false },
 }
 
@@ -171,6 +181,7 @@ var _tail_poly := PackedFloat64Array()
 var _vol0 := 0.0
 var _removed := 0.0
 var _tailstock := false
+var _bore: RefCounted = null  # interior de la pieza (lathe_bore.gd); null mientras no se monta una herramienta de interior
 
 # ─── máquina y herramienta ───
 var _m: Dictionary
@@ -208,6 +219,7 @@ var _insert_chain := PackedFloat64Array()
 var _circle_chain := PackedFloat64Array()  # y círculo de la punta
 var _tool_dz_min := 0.0
 var _tool_dz_max := 0.0
+var _inner := false  # la herramienta montada es de interior
 var _tool_table := { "1": LatheTools.ROUGH, "2": LatheTools.FINISH, "3": "PVJNR2525M16HP/VNMG160404-PF" }
 
 # ─── estado de la máquina ───
@@ -370,6 +382,17 @@ func set_tool(t: Variant) -> bool:
 	if tool.is_empty():
 		return false
 	_tool = tool
+	_inner = bool(tool.get("inner", false))
+	if _inner:
+		if _bore == null:
+			_bore = load("res://core/taller/lathe_bore.gd").new(_stock, _m, _cut)
+			_bore.attach(self)
+		_bore.mount(tool)
+		# el corte y los choques los lleva el interior; aquí solo quedan el centro y el radio de la punta
+		_re = float(tool["re_mm"])
+		_c_dz = float(tool["center"][0])
+		_c_dr = float(tool["center"][1])
+		return true
 	var id: String = tool["id"]
 	if not _geo_index.has(id):
 		var cg := LatheTools.cut_geometry(tool)
@@ -506,7 +529,7 @@ func set_feed(axis: String, f_mm_rev: float, on: bool) -> void:
 	var r1 := _tip_r
 	var z1 := _tip_z
 	if axis == "x":
-		r1 = -_c_dr if f_mm_rev < 0.0 else _r_stock + 200.0
+		r1 = (0.0 if _inner else -_c_dr) if f_mm_rev < 0.0 else _r_stock + 200.0
 	else:
 		z1 = _z_end - 50.0 if f_mm_rev < 0.0 else _z_face + 300.0
 	_serial += 1
@@ -559,7 +582,8 @@ func stock() -> Dictionary:
 
 
 ## Perfil del contrato: { z0, dz, r, ring_ra, ring_pass, dirty }. dirty es el rango de anillos cambiados (radio,
-## rugosidad o tipo de pasada) desde la lectura anterior, o (−1, −1).
+## rugosidad o tipo de pasada) desde la lectura anterior, o (−1, −1). Si se ha montado una herramienta de interior lleva
+## además ri (radio del agujero por anillo, 0 = macizo), ri_ra y ri_pass.
 func profile() -> Dictionary:
 	_update_ra()
 	var d := Vector2i(-1, -1)
@@ -567,7 +591,10 @@ func profile() -> Dictionary:
 		d = Vector2i(_dirty_lo, _dirty_hi)
 	_dirty_lo = -1
 	_dirty_hi = -1
-	return { "z0": _z0, "dz": _dz, "r": _r, "ring_ra": _ra, "ring_pass": _pass, "dirty": d }
+	var p := { "z0": _z0, "dz": _dz, "r": _r, "ring_ra": _ra, "ring_pass": _pass, "dirty": d }
+	if _bore != null:
+		_bore.add_to_profile(p)
+	return p
 
 
 ## Radio de la pieza en z (el del anillo más cercano; 0 fuera de la pieza).
@@ -576,11 +603,21 @@ func radius_at(z: float) -> float:
 	return _r[i] if i >= 0 and i < _n else 0.0
 
 
-## Volumen de la pieza (mm³): Σ π·r²·dz.
+## Radio del agujero en z (0 donde la pieza es maciza o no la hay).
+func bore_radius_at(z: float) -> float:
+	var i := roundi((z - _z0) / _dz)
+	return _bore.ri(i) if _bore != null and i >= 0 and i < _n else 0.0
+
+
+## Volumen de la pieza (mm³): Σ π·(r² − ri²)·dz.
 func volume_mm3() -> float:
 	var s := 0.0
 	for i in _n:
 		s += _r[i] * _r[i]
+	if _bore != null:
+		for i in _n:
+			var ri: float = minf(_bore.ri(i), _r[i])
+			s -= ri * ri
 	return PI * s * _dz
 
 
@@ -603,6 +640,15 @@ func measure_roughness(z_from: float, z_to: float, form: String = "line") -> Dic
 	if i1 - i0 < 2:
 		return { "ra_um": 0.0, "rt_um": 0.0, "rz_um": 0.0, "points": 0, "crests": 0, "d_mm": 2.0 * radius_at(0.5 * (za + zb)) }
 	return _measure(i0, i1, _z0 + i0 * _dz, _z0 + i1 * _dz, 2 if form == "quad" else 1)
+
+
+## Lo mismo en la pared del agujero ({} si la pieza no tiene agujero).
+func measure_bore_roughness(z_from: float, z_to: float) -> Dictionary:
+	if _bore == null:
+		return {}
+	var m: Dictionary = _bore.measure_roughness(z_from, z_to)
+	m["d_mm"] = 2.0 * bore_radius_at(0.5 * (z_from + z_to))
+	return m
 
 
 func state() -> Dictionary:
@@ -663,6 +709,8 @@ func sound_input() -> Dictionary:
 ## Riesgo de vibración con el estado actual: voladizo desde las garras hasta la herramienta, diámetro mínimo en ese
 ## tramo, última ap, rε y κr de la herramienta montada.
 func chatter_now() -> Dictionary:
+	if _inner:
+		return bar_chatter_risk(_tool, _ap)
 	var over := maxf(_tip_z - _z_jaw, 0.0)
 	var dmin := 2.0 * _r_stock
 	var i0 := clampi(ceili((_z_jaw - _z0) / _dz), 0, _n - 1)
@@ -709,6 +757,30 @@ static func chatter_risk(overhang_mm: float, diameter_mm: float, ap_mm: float, r
 		"source": "Reglas de amarre por L/D de CADEM Technologies; recomendaciones de Sandvik Coromant contra vibraciones (ap > rε, κr ≈ 90°); viga de Euler-Bernoulli. Los pesos del índice son una estimación.",
 		"explanation": why,
 	}
+
+
+## Riesgo de vibración de una barra de interior · ESTIMACIÓN. Aquí lo blando no es la pieza, es la barra: Sandvik da
+## hasta 4 veces el Ø del mango de voladizo con mango de acero. El límite de 6, los pesos y el modo (voladizo macizo de
+## acero) son una estimación. Una broca se guía sola en su agujero: riesgo 0.
+static func bar_chatter_risk(t: Dictionary, ap_mm: float) -> Dictionary:
+	var over: float = t["overhang_mm"]
+	var d: float = t["bar_d_mm"]
+	if t.get("drill", false):
+		return { "risk": 0.0, "level": "bajo", "ld": over / d, "mode_hz": 0.0, "quality": "estimate", "source": "Estimación: los dos filos de la broca se equilibran y el agujero la guía.", "explanation": "La broca corta con dos filos opuestos y se guía en su propio agujero: vibra poco." }
+	var c := chatter_risk(over, d, ap_mm, float(t["re_mm"]), float(t["kr_deg"]), false, E_GPA["acero"], RHO["acero"])
+	var ld := over / d
+	var re: float = t["re_mm"]
+	var kr := LatheTools.kr_eff_deg(t, ap_mm) if ap_mm > 0.0 else 90.0
+	var radial := absf(cos(deg_to_rad(kr)))
+	var risk := clampf(clampf((ld - 4.0) / 2.0, 0.0, 1.0) + 0.3 * radial * clampf(ld / 4.0, 0.0, 1.0), 0.0, 1.0)
+	c["risk"] = risk
+	c["level"] = "bajo" if risk < 0.33 else ("medio" if risk < 0.66 else "alto")
+	c["source"] = "Voladizo máximo de 4·Ø con mango de acero (Sandvik, «Turning tools 2015», pág. A402); viga de Euler-Bernoulli. Los pesos del índice son una estimación."
+	c["explanation"] = "Aquí vibra la barra, no la pieza: voladizo %s mm con mango Ø%s, L/D = %s (con mango de acero, hasta 4)." % [_fmt(over, 0), _fmt(d, 0), _fmt(ld, 1)]
+	if radial > 0.3 and ap_mm < re:
+		c["explanation"] += " Con ap = %s mm y rε = %s mm corta sobre todo la punta y empuja la barra hacia el centro." % [_fmt(ap_mm, 2), _fmt(re, 1)]
+	c["explanation"] += " Primer modo de flexión de la barra ≈ %s Hz." % _fmt(c["mode_hz"], 0)
+	return c
 
 
 # ════════════════════════════════════════ tiempo ════════════════════════════════════════
@@ -922,7 +994,10 @@ func _start_path(m: Dictionary) -> void:
 		_p_len = sqrt(ddr * ddr + ddz * ddz)
 		_p_ur = ddr / _p_len if _p_len > 0.0 else 0.0
 		_p_uz = ddz / _p_len if _p_len > 0.0 else -1.0
-	if rmin < -_c_dr - 1e-9 and type != "manual":
+	if _inner and rmin < -1e-9:
+		_alarm("X_NEGATIVE", "N%d: X%s: una herramienta de interior trabaja en X positivas; por debajo del eje cortaría la pared de enfrente." % [_block_n, _fmt(2.0 * rmin, 3)])
+		return
+	if not _inner and rmin < -_c_dr - 1e-6 and type != "manual":
 		_alarm("X_NEGATIVE", "N%d: X%s: la punta pasaría el eje más de rε; el mínimo con esta herramienta es X−%s (−2·rε)." % [_block_n, _fmt(2.0 * rmin, 3), _fmt(2.0 * _c_dr, 1)])
 		return
 	if type == "feed" or type == "arc" or type == "manual" or type == "thread":
@@ -1058,7 +1133,7 @@ func _end_path(left: float) -> float:
 		_stamp_path(_p_len, false)
 		if _halted:
 			return 0.0
-	if _mtype == "manual" and _p_axis == "x" and _p_r1 < 0.0:
+	if _mtype == "manual" and _p_axis == "x" and _p_r1 < 0.0 and not _inner:
 		_alarm("X_NEGATIVE", "Avance transversal hasta el eje: la punta llega a X−%s (−2·rε); desembraga el avance." % _fmt(2.0 * _re, 1))
 	_mk = MK_NONE
 	return left
@@ -1109,7 +1184,13 @@ func _stamp_path(s: float, full: bool) -> void:
 	var f_rev := _feed_per_rev()
 	var travel := s - _p_last_s
 	_p_last_s = s
-	var dv := _stamp(_q_r + _c_dr, _q_z + _c_dz, _q_dr, _q_dz, f_rev)
+	var dv := 0.0
+	if _inner:
+		dv = _bore.cut_at(_q_r, _q_z, _q_dr, _q_dz, f_rev, _p_thread)
+		_st_ap = _bore._st_ap
+		_st_edge = _bore._st_edge
+	else:
+		dv = _stamp(_q_r + _c_dr, _q_z + _c_dz, _q_dr, _q_dz, f_rev)
 	_stamps += 1
 	if dv <= 0.0:
 		if full:
@@ -1117,8 +1198,18 @@ func _stamp_path(s: float, full: bool) -> void:
 			_pc_kw = 0.0
 		return
 	_removed += dv
+	var drill := _inner and bool(_tool.get("drill", false))
+	if drill and absf(_q_r) > DRILL_AXIS_TOL:
+		_alarm("DRILL_OFF_AXIS", "N%d: la broca entra en la pieza en X%s: en el torno la broca no gira, tiene que ir en el eje (X0). Descentrada se tuerce y rompe." % [_block_n, _fmt(2.0 * _q_r, 3)])
+		return
 	var rin := maxf(_q_r, 0.0)
-	var ap := sqrt(rin * rin + dv / (PI * maxf(travel, 1e-4))) - rin
+	var r_work := 0.5 * float(_tool["d_mm"]) if drill else rin  # radio de trabajo: el de la punta o el de la broca
+	var ap := 0.0
+	if _inner:
+		# por dentro el material arrancado queda hacia el eje: ap = r − √(r² − ΔV/(π·recorrido))
+		ap = r_work - sqrt(maxf(r_work * r_work - dv / (PI * maxf(travel, 1e-4)), 0.0))
+	else:
+		ap = sqrt(rin * rin + dv / (PI * maxf(travel, 1e-4))) - rin
 	if _p_thread:
 		ap = _st_ap  # al roscar, la profundidad de la pasada es la extensión radial de lo que corta la V
 	# tipo de pasada del movimiento: con la mayor ap de sus vueltas completas (o la del estampado si aún no hay ninguna)
@@ -1132,25 +1223,29 @@ func _stamp_path(s: float, full: bool) -> void:
 			kind = _p_kind
 		else:
 			kind = PASS_FINISH if (ap <= FINISH_AP_MAX and f_rev <= FINISH_F_MAX) else PASS_ROUGH
-	for i in range(_st_lo, _st_hi + 1):
-		if _src_g[i] == _gi and _src_cr[i] == _q_r + _c_dr and _src_cz[i] == _q_z + _c_dz:
-			_pass[i] = kind
+	if _inner:
+		_bore.mark_pass(_q_r, _q_z, kind)
+	else:
+		_mark_pass(kind)
 	# modelo de corte: h = f·sen κr, b = ap/sen κr, vc en el diámetro de la punta
 	var kr_e := LatheTools.kr_eff_deg(_tool, ap)
 	var sk := maxf(sin(deg_to_rad(kr_e)), 1e-3)
 	var h := f_rev * sk
 	var b := ap / sk
+	if drill:
+		h *= 0.5  # dos filos: cada uno toma medio avance
 	if _p_thread:
 		# roscado: la viruta de una vuelta es el anillo de la V nueva menos la vieja, de sección A = ΔV/(2π·r); la corta
 		# el largo de filo b que ha tocado, así que h = A/b (el paso no es el espesor de viruta)
-		var r_mid := maxf(_q_r + 0.5 * _st_ap, 1e-3)
+		var r_mid := maxf(_q_r + (-0.5 if _inner else 0.5) * _st_ap, 1e-3)
 		b = maxf(_st_edge, 1e-4)
 		h = dv / (TAU * r_mid) / b
-	var vc := PI * 2.0 * absf(_q_r) * _rpm / 1000.0
+	var vc := PI * 2.0 * absf(r_work if drill else _q_r) * _rpm / 1000.0
 	# el modelo de corte recibe el material de la pieza y el de la herramienta (ids de work_materials.gd y
 	# tool_materials.gd); una herramienta sin tool_material pasa su id, como en los tests con un modelo de prueba
 	var res: Dictionary = _cut.call(_stock.get("work_id", ""), _tool.get("tool_material", _tool.get("id", "")), h, b, vc)
-	var kc := float(res.get("kc", 0.0))
+	var ksp := INNER_KSP if _inner else 1.0
+	var kc := float(res.get("kc", 0.0)) * ksp
 	# sin datos de fuerza (madera, plástico, vidrio…) el modelo devuelve ok = false: se corta la geometría, pero la
 	# potencia no es real y el estado lo dice con su motivo
 	_cut_ok = res.get("ok", true) != false
@@ -1164,7 +1259,7 @@ func _stamp_path(s: float, full: bool) -> void:
 		_ap = ap
 		_contact = _st_ap
 		_vc = vc
-		_fc_n = float(res.get("fc_n", kc * h * b))
+		_fc_n = float(res["fc_n"]) * ksp if res.get("fc_n") != null else kc * h * b
 		_pc_kw = kc * dv / (60.0 / _rpm) * 1e-6  # N·mm/s → kW
 		_pc_peak = maxf(_pc_peak, _pc_kw)
 	# alarmas del corte
@@ -1181,16 +1276,30 @@ func _stamp_path(s: float, full: bool) -> void:
 			return
 		if _over_revs == 1:
 			_alarm("AP_PEAK", "N%d: durante una vuelta el filo toca %s mm de altura (la plaquita %s admite %s mm en un corte sostenido): al llegar a un hombro con su creces es normal; si durara más vueltas, rompería." % [_block_n, _fmt(ap, 2), _tool["insert"], _fmt(ap_max, 1)])
-	if _q_dz < -1e-9 and _q_dr < -1e-9:
-		var alpha := rad_to_deg(atan2(-_q_dr, -_q_dz))
+	var dr_in := -_q_dr if _inner else _q_dr  # hacia dentro del material
+	if _q_dz < -1e-9 and dr_in < -1e-9:
+		var alpha := rad_to_deg(atan2(-dr_in, -_q_dz))
 		var amax: float = _tool["copy_angle_max_deg"]
 		if alpha > amax + 1e-6:
 			_alarm("FLANK_RUB", "N%d: rampa de %s° hacia el plato; con κr' = %s° el filo secundario solo admite %s° (2° de ángulo libre, Sandvik): la herramienta talona y estropea la superficie." % [_block_n, _fmt(alpha, 1), _fmt(float(_tool["kr_minor_deg"]), 1), _fmt(amax, 1)])
-	if _chain_hits_material(_holder_chain, _q_z, _q_r):
+	if drill and _z_face - _q_z > float(_tool["flute_mm"]):
+		_alarm("DRILL_FLUTES", "N%d: la broca ha entrado %s mm y su hélice mide %s: la viruta ya no puede salir." % [_block_n, _fmt(_z_face - _q_z, 0), _fmt(float(_tool["flute_mm"]), 0)])
+	if _inner:
+		if _bore.body_hits(_q_r, _q_z):
+			_alarm("HOLDER_COLLISION", "N%d: la barra toca la pared del agujero o la cara con la punta en X%s Z%s: el agujero es estrecho para esta barra (mínimo Ø%s) o entra más que su voladizo (%s mm)." % [_block_n, _fmt(2.0 * _q_r, 3), _fmt(_q_z, 3), _fmt(float(_tool["dmin_mm"]), 0), _fmt(float(_tool["overhang_mm"]), 0)])
+			return
+	elif _chain_hits_material(_holder_chain, _q_z, _q_r):
 		_alarm("HOLDER_COLLISION", "N%d: el portaherramientas toca la pieza con la punta en X%s Z%s: la plaquita no llega ahí sin que choque la cabeza." % [_block_n, _fmt(2.0 * _q_r, 3), _fmt(_q_z, 3)])
 		return
 	if full and _pc_kw > _power:
 		_alarm("OVERLOAD", "N%d: potencia de corte %s kW; el cabezal da %s kW. Baja ap, f o la velocidad de corte." % [_block_n, _fmt(_pc_kw, 1), _fmt(_power, 1)])
+
+
+## Marca con el tipo de pasada los anillos que ha dejado el último estampado.
+func _mark_pass(kind: int) -> void:
+	for i in range(_st_lo, _st_hi + 1):
+		if _src_g[i] == _gi and _src_cr[i] == _q_r + _c_dr and _src_cz[i] == _q_z + _c_dz:
+			_pass[i] = kind
 
 
 ## Estampa la envolvente de corte con el centro de la punta en (cr, cz): r = min(r, envolvente). (dr, dzv): dirección
@@ -1216,6 +1325,8 @@ func _stamp(cr: float, cz: float, dr: float, dzv: float, f_rev: float) -> float:
 	var sum := 0.0
 	var lo := -1
 	var hi := -1
+	var own_bore := _bore != null
+	var hollow := own_bore or _is_bore()
 	for blk in range(floori(float(i0) / BLK), floori(float(i1) / BLK) + 1):
 		var ia := maxi(i0, blk * BLK)
 		var ib := mini(i1, blk * BLK + BLK - 1)
@@ -1245,7 +1356,13 @@ func _stamp(cr: float, cz: float, dr: float, dzv: float, f_rev: float) -> float:
 					e = 0.0
 					if old <= 0.0:
 						continue
-				sum += old * old - e * e
+				if hollow:
+					sum += _ring_term(i, old, e)
+					if own_bore and e <= _bore.ri(i):
+						e = 0.0  # ya no queda pared
+						_bore.drop_ring(i)
+				else:
+					sum += old * old - e * e
 				_r[i] = e
 				_src_cr[i] = cr
 				_src_cz[i] = cz
@@ -1270,6 +1387,27 @@ func _stamp(cr: float, cz: float, dr: float, dzv: float, f_rev: float) -> float:
 	_st_hi = hi
 	_mark_changed(lo, hi, f_rev)
 	return PI * sum * _dz
+
+
+## ¿Es este el interior de otra pieza (lathe_bore.gd)?
+func _is_bore() -> bool:
+	return false
+
+
+## r² que pierde el anillo i, con agujero, al pasar de radio old a e.
+func _ring_term(i: int, old: float, e: float) -> float:
+	var ri: float = _bore.ri(i)
+	var a := maxf(old, ri)
+	var b := maxf(e, ri)
+	return a * a - b * b
+
+
+## La barra ha atravesado la pared del anillo i: ya no hay material.
+func drop_wall(i: int) -> void:
+	_r[i] = 0.0
+	_src_g[i] = -1
+	_pass[i] = PASS_RAW
+	_mark_changed(i, i, 0.0)
 
 
 ## Envolvente de corte de la herramienta montada en u (relativa al centro de la punta), sin comprobar el rango.
@@ -1332,6 +1470,8 @@ func _first_contact(ra: float, za: float, rb: float, zb: float, total: float) ->
 ## Cuánto se meten ya en la herramienta, con la punta en (r, z), el material y el plato o el contrapunto:
 ## [penetración en el material, penetración en los amarres] (0 si no los toca).
 func _static_depth(r: float, z: float) -> PackedFloat64Array:
+	if _inner:
+		return _bore.depth_at(r, z)
 	var dm := 0.0
 	var df := 0.0
 	for ch in [_circle_chain, _insert_chain, _holder_chain]:
@@ -1345,6 +1485,8 @@ func _static_depth(r: float, z: float) -> PackedFloat64Array:
 
 ## Qué toca la herramienta barrida entre dos posiciones de la punta: «material», «chuck», «tailstock» o «».
 func _sweep_hit(ra: float, za: float, rb: float, zb: float, tol_mat: float = TOL, tol_fix: float = TOL) -> String:
+	if _inner:
+		return _bore.sweep_at(ra, za, rb, zb, tol_mat, tol_fix)
 	var shapes: Array[PackedFloat64Array] = [_capsule_chain(za + _c_dz, ra + _c_dr, zb + _c_dz, rb + _c_dr, _re)]
 	if _insert_rel.size() > 0:
 		shapes.append(_swept_chain(_insert_rel, za, ra, zb, rb))
@@ -1363,6 +1505,13 @@ func _sweep_hit(ra: float, za: float, rb: float, zb: float, tol_mat: float = TOL
 ## que la punta avanza una celda de la rejilla, así que el choque se detecta con esa resolución (0,02 mm) o, a más de
 ## 1,2 m/min, con la de un tick. Lanza la alarma y devuelve true.
 func _fixture_hit(r: float, z: float) -> bool:
+	if _inner:
+		var what: String = _bore.fixture_at(r, z)
+		if what == "chuck":
+			_alarm("CHUCK_COLLISION", "N%d: la barra choca con las garras o el plato en Z%s (las garras empiezan en Z%s)." % [_block_n, _fmt(z, 3), _fmt(_z_jaw, 3)])
+		elif what == "tailstock":
+			_alarm("TAILSTOCK_COLLISION", "N%d: con el contrapunto puesto no se puede trabajar por dentro." % _block_n)
+		return what != ""
 	var near_chuck := z + _tool_dz_min < _z_jaw + 1.0
 	var near_tail := _tailstock and z + _tool_dz_max > _z_face - 1.0
 	if not near_chuck and not near_tail:
