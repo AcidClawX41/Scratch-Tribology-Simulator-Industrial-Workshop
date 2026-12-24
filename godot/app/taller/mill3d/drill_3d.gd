@@ -1,4 +1,5 @@
-## Taladro de columna en 3D (unidad 1e), construido por código como el torno, con las cotas de la ficha del ERLO TSAR-32
+## Taladro de columna en 3D (unidad 1e). La máquina es un modelo hecho con Blender (taladro.glb, de
+## tools/blender/taladro.py); la broca, la pieza y lo que se mueve salen de aquí, con las cotas de la ficha del ERLO TSAR-32
 ## (columna de Ø125 mm, husillo a 300 mm de la columna y a 1245 mm de la base, carrera de la caña de 180 mm, mesa de
 ## 400 × 420 mm y base de 492 × 655 mm, según las fichas de venta de GMF Maquinaria y Rastro Máquinas): base, columna,
 ## mesa con su brazo, cabezal con el motor, las tres manetas del avance, la caña, el portabrocas y la broca con sus dos
@@ -16,6 +17,8 @@ const Shapes = preload("res://app/taller/lathe3d/shapes.gd")
 const ChipView = preload("res://app/taller/lathe3d/chip_view.gd")
 const Coolant = preload("res://app/taller/lathe3d/coolant.gd")
 const Mill3D = preload("res://app/taller/mill3d/mill_3d.gd")
+const MachineModel = preload("res://app/taller/mill3d/machine_model.gd")
+const MODEL = preload("res://app/taller/mill3d/taladro.glb")
 const MillDrillState = preload("res://core/taller/mill_drill_state.gd")
 const SKY_SHADER = preload("res://app/taller/lathe3d/workshop_sky.gdshader")
 
@@ -55,6 +58,7 @@ var _plate: CSGBox3D
 var _ghost: CSGBox3D
 var _holes: Array = []  # [cilindro, cono] de cada mitad
 var _nozzle: Node3D
+var _hose: MultiMeshInstance3D
 var chips: ChipView
 var coolant: Coolant
 var _bit_key := ""
@@ -111,24 +115,13 @@ func _setup_environment() -> void:
 
 
 func _make_materials() -> void:
-	_mats = {
-		"paint": Mill3D._mat(Color("#3f6a86"), 0.0, 0.4),
-		"paint_dark": Mill3D._mat(Color("#2b3033"), 0.0, 0.5),
-		"cast": Mill3D._mat(Color("#4a4e52"), 0.35, 0.55),
-		"steel": Mill3D._mat(Color("#a9adb0"), 1.0, 0.42),
-		"steel_dark": Mill3D._mat(Color("#6d7175"), 1.0, 0.36),
-		"chrome": Mill3D._mat(Color("#dcdfe2"), 1.0, 0.08),
-		"black": Mill3D._mat(Color("#0d0e0f"), 0.2, 0.55),
-		"red": Mill3D._mat(Color("#b8161c"), 0.0, 0.32),
-		"yellow": Mill3D._mat(Color("#e2b31a"), 0.0, 0.45),
-		"floor": Mill3D._mat(Color("#62625e"), 0.0, 0.9),
-		"slot": Mill3D._mat(Color("#1b1d1f"), 0.3, 0.7),
-		"bit": Mill3D._mat(Color("#b9bcbe"), 1.0, 0.3),
-		"flute": Mill3D._mat(Color("#2a2c30"), 0.8, 0.35),
-		"section": Mill3D._mat(Color("#8a8d92"), 0.8, 0.35),
-		"hole": Mill3D._mat(Color("#34373c"), 0.3, 0.7),
-		"hose": Mill3D._mat(Color("#1f63b4"), 0.0, 0.42),
-	}
+	_mats = MachineModel.materials(Color("#3f6a86"), Color("#c7ccca"))
+	_mats.merge({
+		"bit": MachineModel.mat(Color("#b9bcbe"), 1.0, 0.3),
+		"flute": MachineModel.mat(Color("#2a2c30"), 0.8, 0.35),
+		"section": MachineModel.mat(Color("#8a8d92"), 0.8, 0.35),
+		"hole": MachineModel.mat(Color("#34373c"), 0.3, 0.7),
+	})
 	(_mats["flute"] as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
 	var ghost := Mill3D._mat(Color(0.62, 0.74, 0.86, 0.1), 0.2, 0.4)
 	ghost.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -173,48 +166,14 @@ func _build_machine() -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(12.0, 12.0)
 	_mi(root, pm, "floor")
-	# Base con ranuras en T y columna
-	_box(root, Vector3(-0.246, 0.0, COLUMN_Z - 0.10), Vector3(0.246, BASE_TOP, COLUMN_Z + 0.555), "cast", 0.01)
-	_cyl(root, COLUMN_R, BASE_TOP, 1.72, "steel", Vector3(0.0, 0.0, COLUMN_Z), 40)
-	# Mesa con su brazo y el collar de la columna (en su marco, la cara de arriba de la mesa en y = 0)
+	# La mesa con su brazo sube y baja por la columna (en su marco, la cara de arriba en y = 0); las manetas giran al bajar
+	# la caña
 	_table = Node3D.new()
 	_table.name = "Mesa"
 	root.add_child(_table)
-	_cyl(_table, COLUMN_R + 0.012, -0.12, -0.03, "paint", Vector3(0.0, 0.0, COLUMN_Z), 40)
-	_box(_table, Vector3(-0.07, -0.10, COLUMN_Z + 0.04), Vector3(0.07, -0.03, -0.16), "paint", 0.008)
-	_box(_table, Vector3(-TABLE_SIZE.x / 2.0, -TABLE_SIZE.y, -TABLE_SIZE.z / 2.0), Vector3(TABLE_SIZE.x / 2.0, 0.0, TABLE_SIZE.z / 2.0), "cast", 0.004)
-	for k in [-1, 1]:
-		_box(_table, Vector3(float(k) * 0.08 - 0.009, -0.0005, -TABLE_SIZE.z / 2.0), Vector3(float(k) * 0.08 + 0.009, 0.0004, TABLE_SIZE.z / 2.0), "slot")
 	_table.position = Vector3(0.0, _table_y, 0.0)
-	# Cabezal, motor detrás y botonera con la seta de emergencia
-	_box(root, Vector3(-0.14, HEAD_BOTTOM, COLUMN_Z - 0.12), Vector3(0.14, 1.72, 0.12), "paint", 0.02)
-	_cyl(root, 0.075, 1.72, 1.98, "paint_dark", Vector3(0.0, 0.0, COLUMN_Z - 0.02), 32)
-	_box(root, Vector3(-0.13, 1.52, 0.12), Vector3(-0.04, 1.66, 0.135), "paint_dark", 0.004)
-	var mush := CylinderMesh.new()
-	mush.top_radius = 0.018
-	mush.bottom_radius = 0.018
-	mush.height = 0.014
-	_mi(root, mush, "red", Vector3(-0.085, 1.62, 0.145), Basis(Vector3.RIGHT, PI / 2.0))
-	_cyl(root, 0.03, 0.0, 0.004, "yellow", Vector3(-0.085, 1.62, 0.134), 24).rotation = Vector3(PI / 2.0, 0.0, 0.0)
-	# Manetas del avance: tres radios con bola a la derecha del cabezal (giran al bajar la caña)
-	_handles = Node3D.new()
-	_handles.name = "Manetas"
-	_handles.position = Vector3(0.155, 1.52, -0.02)
-	root.add_child(_handles)
-	_cyl(_handles, 0.03, -0.02, 0.02, "chrome", Vector3.ZERO, 20).rotation = Vector3(0.0, 0.0, PI / 2.0)
-	var ball := SphereMesh.new()
-	ball.radius = 0.016
-	ball.height = 0.032
-	for k in 3:
-		var a := TAU * float(k) / 3.0
-		var dir := Vector3(0.0, cos(a), sin(a))
-		var spoke := CylinderMesh.new()
-		spoke.top_radius = 0.0055
-		spoke.bottom_radius = 0.0055
-		spoke.height = 0.2
-		var sp := _mi(_handles, spoke, "chrome", Vector3(0.03, 0.0, 0.0) + dir * 0.1)
-		sp.basis = Basis(Quaternion(Vector3.UP, dir))
-		_mi(_handles, ball, "black", Vector3(0.03, 0.0, 0.0) + dir * 0.2)
+	var parts := MachineModel.attach(MODEL, { "Fijo": root, "Mesa": _table, "Manetas": root }, _mats)
+	_handles = parts["Manetas"]
 	# Caña (sale del cabezal hasta el portabrocas), portabrocas y broca, que bajan y giran
 	_quill = _cyl(root, 0.036, HEAD_BOTTOM - 0.1, HEAD_BOTTOM, "chrome", Vector3.ZERO, 40)
 	_spindle = Node3D.new()
@@ -234,6 +193,8 @@ func _build_machine() -> void:
 	_nozzle.name = "Nozzle"
 	add_child(_nozzle)
 	_mi(_nozzle, Shapes.revolve(PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.0, 0.006), Vector2(0.03, 0.0035), Vector2(0.03, 0.0)]), 16), "hose", Vector3.ZERO, Basis(Vector3.UP, PI * 0.5))
+	_hose = MachineModel.hose(_mats["hose"])
+	add_child(_hose)
 
 
 ## Media pieza (z de 0 a side·fondo/2) con el agujero restado: un cilindro y la punta cónica.
@@ -368,6 +329,8 @@ func _place_plate(d: float) -> void:
 	chips.set_box(1, Rect2(-PLATE.x / 2.0, -PLATE.y / 2.0, PLATE.x, PLATE.y), plate_top())
 	_nozzle.position = Vector3(-0.07, plate_top() + 0.06, -0.06)
 	_nozzle.basis = Basis.looking_at(Vector3(0.0, plate_top() + 0.002, 0.0) - _nozzle.position, Vector3.UP)
+	var from := Vector3(-0.055, HEAD_BOTTOM + 0.075, -0.09)
+	MachineModel.place_hose(_hose, from, Vector3(-0.10, -0.06, 0.0), _nozzle.position, -_nozzle.basis.z * 0.09, 0.0075)
 	# Radio del agujero de las dos mitades
 	for h in _holes:
 		(h[0] as CSGCylinder3D).radius = d / 2.0
@@ -414,7 +377,7 @@ func _update_views() -> void:
 		"detalle": { "target": zone, "yaw": 24.0, "pitch": 14.0, "distance": span, "fov": 36.0 },
 		"frontal": { "target": zone, "yaw": 0.0, "pitch": 4.0, "distance": span * 1.2, "fov": 36.0 },
 		"superior": { "target": zone, "yaw": 0.0, "pitch": 80.0, "distance": span, "fov": 36.0 },
-		"general": { "target": Vector3(0.0, 0.95, -0.15), "yaw": 32.0, "pitch": 14.0, "distance": 3.0, "fov": 38.0 },
+		"general": { "target": Vector3(0.0, 0.88, -0.15), "yaw": 32.0, "pitch": 10.0, "distance": 4.1, "fov": 38.0 },
 	})
 
 

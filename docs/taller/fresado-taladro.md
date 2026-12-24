@@ -19,6 +19,8 @@ reproducidos) ya calculaba el fresado y el taladrado; esta unidad los enseña, l
 | `app/taller/mill3d/sweep_chart.gd` | Gráfica de un barrido (y el punto del ensayo actual) |
 | `app/taller/mill3d/mill_3d.tscn`, `mill_3d.gd` | La fresadora de torreta en 3D (§6) |
 | `app/taller/mill3d/drill_3d.tscn`, `drill_3d.gd` | El taladro de columna en 3D, con la pieza cortada por el eje (§6) |
+| `app/taller/mill3d/fresadora.glb`, `taladro.glb` | Los modelos de las dos máquinas, hechos con Blender por los guiones de `tools/blender/` |
+| `app/taller/mill3d/machine_model.gd` | Monta los modelos en las escenas y les pone los materiales; la manguera de la taladrina |
 | `app/taller/mill3d/orbit_rig.gd` | La cámara orbital del torno con las vistas de cada escena |
 | `app/taller/mill3d/demo_fresado_taladro.tscn` | Demo guionizada para las capturas con Movie Maker |
 | `app/taller/taller_section.gd` | Las dos pestañas nuevas: una máquina a la vez, la visible avanza y suena |

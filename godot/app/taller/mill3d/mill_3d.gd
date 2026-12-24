@@ -1,5 +1,6 @@
-## Fresadora vertical de torreta en 3D (unidad 1e), construida por código como el torno: bancada, columna, consola,
-## carro y mesa de 1406 × 254 mm con sus 3 ranuras en T de 16 mm cada 63 mm, carnero y cabezal con la caña de Ø85,7 mm
+## Fresadora vertical de torreta en 3D (unidad 1e). La máquina es un modelo hecho con Blender (fresadora.glb, de
+## tools/blender/fresadora.py) con las cotas de esta escena; la fresa, la pieza y lo que se mueve salen de aquí: bancada,
+## columna, consola, carro y mesa de 1406 × 254 mm con sus 3 ranuras en T de 16 mm cada 63 mm, carnero y cabezal con la caña de Ø85,7 mm
 ## y 127 mm de carrera (las cotas de la Lagun FTV 2, catálogo de Lagun Machinery de 2016), el portaherramientas y la
 ## fresa: de planear, con z plaquitas del color de su recubrimiento, o de mango, con z hélices. La consola sube la pieza
 ## hasta la fresa, como lo haría el operario, con la caña casi recogida (QUILL_EXT). La fresa gira a las rpm de verdad
@@ -16,9 +17,12 @@ extends Node3D
 const Shapes = preload("res://app/taller/lathe3d/shapes.gd")
 const ChipView = preload("res://app/taller/lathe3d/chip_view.gd")
 const Coolant = preload("res://app/taller/lathe3d/coolant.gd")
+const MachineModel = preload("res://app/taller/mill3d/machine_model.gd")
+const MODEL = preload("res://app/taller/mill3d/fresadora.glb")
 const Chips = preload("res://core/taller/chips.gd")
 const ToolMaterials = preload("res://core/taller/tool_materials.gd")
 const SKY_SHADER = preload("res://app/taller/lathe3d/workshop_sky.gdshader")
+const DRO_FONT = preload("res://assets/fonts/space-mono-latin-700-normal.woff2")
 
 const TABLE_Y := 0.96  ## cara de arriba de la mesa con la consola a media carrera (m); sube o baja knee_rise
 const KNEE_TRAVEL := 0.406  ## carrera vertical de la consola (ficha)
@@ -30,6 +34,9 @@ const QUILL_STROKE := 0.127
 const QUILL_EXT := 0.03  ## lo que sale la caña del cabezal al fresar (dibujo)
 const HOLDER_H := 0.085  ## portaherramientas ISO 40 (cono y brida)
 const HEAD_BOTTOM := 1.30
+const TABLE_LEAD := 0.005  ## paso del husillo de la mesa: lo que avanza por vuelta de los volantes (dibujo)
+const DRO_AT := Vector3(-0.660, 1.578, -0.0530)  ## esquina de arriba a la izquierda de la pantalla del visualizador (modelo)
+const HOSE_AT := Vector3(-0.09, HEAD_BOTTOM + 0.10, 0.03)  ## de dónde sale la manguera de la taladrina (dibujo)
 ## Efecto estroboscópico controlado (el mismo criterio que el torno): por encima de STROBE_START grados por fotograma el
 ## giro dibujado se frena hacia STROBE_APPARENT_RPS vueltas por segundo en el sentido real y aparece el anillo borroso.
 const STROBE_START_DEG := 18.0
@@ -50,6 +57,9 @@ var _blur_ring: MeshInstance3D
 var _quill: MeshInstance3D
 var _block_parts := {}  # nombre → MeshInstance3D con BoxMesh
 var _nozzle: Node3D
+var _hose: MultiMeshInstance3D
+var _wheels: Array = []  # los dos volantes de la mesa, que giran con ella
+var _dro: Label3D
 var chips: ChipView
 var coolant: Coolant
 var _tool_key := ""
@@ -105,23 +115,13 @@ func _setup_environment() -> void:
 
 
 func _make_materials() -> void:
-	_mats = {
-		"paint": _mat(Color("#56656d"), 0.0, 0.42),
-		"paint_dark": _mat(Color("#2f3538"), 0.0, 0.5),
-		"cast": _mat(Color("#4a4e52"), 0.35, 0.55),
-		"steel": _mat(Color("#b9bcbe"), 1.0, 0.24),
-		"steel_dark": _mat(Color("#6d7175"), 1.0, 0.36),
-		"chrome": _mat(Color("#dcdfe2"), 1.0, 0.08),
-		"black": _mat(Color("#0d0e0f"), 0.2, 0.55),
-		"red": _mat(Color("#b8161c"), 0.0, 0.32),
-		"floor": _mat(Color("#62625e"), 0.0, 0.9),
-		"slot": _mat(Color("#1b1d1f"), 0.3, 0.7),
+	_mats = MachineModel.materials(Color("#5f7480"), Color("#8b979c"))
+	_mats.merge({
 		"insert": _mat(Color("#6D5F87"), 1.0, 0.3),
 		"flute": _mat(Color("#2a2c30"), 0.8, 0.35),
 		"raw": _mat(Color("#303236"), 0.3, 0.8),
 		"machined": _mat(Color("#c4c6c9"), 1.0, 0.18),
-		"hose": _mat(Color("#1f63b4"), 0.0, 0.42),
-	}
+	})
 	var blur_mat := _mat(Color(0.8, 0.82, 0.86, 0.0), 0.8, 0.3)
 	blur_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	blur_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -172,45 +172,28 @@ func _build_machine() -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(12.0, 12.0)
 	_mi(root, pm, "floor")
-	# Bancada y columna
-	_box(root, Vector3(-0.38, 0.0, -0.78), Vector3(0.38, 0.09, 0.30), "paint", 0.01)
-	_box(root, Vector3(-0.24, 0.09, -0.78), Vector3(0.24, 1.50, -0.36), "paint", 0.02)
-	# Consola y carro, que suben con la pieza, y el husillo de la consola desde la bancada
+	# La consola (con el carro) sube con la pieza y la mesa se mueve a lo largo de x sobre ella; el husillo de la consola
+	# sale de la bancada
 	_knee = Node3D.new()
 	_knee.name = "Consola"
 	add_child(_knee)
-	_box(_knee, Vector3(-0.30, 0.45, -0.36), Vector3(0.30, TABLE_Y - 0.19, 0.16), "paint", 0.012)
-	_box(_knee, Vector3(-0.26, TABLE_Y - 0.19, -0.26), Vector3(0.26, TABLE_Y - TABLE_SIZE.y, 0.18), "paint", 0.008)
-	_screw = _cyl(root, 0.03, 0.09, 0.45, "chrome", Vector3(0.0, 0.0, 0.05), 20)
-	var wheel := TorusMesh.new()  # volante del carro transversal
-	wheel.inner_radius = 0.07
-	wheel.outer_radius = 0.082
-	_mi(_knee, wheel, "chrome", Vector3(0.0, TABLE_Y - 0.13, 0.22), Basis(Vector3.RIGHT, PI / 2.0))
-	# Carnero y cabezal con el motor encima
-	_box(root, Vector3(-0.14, 1.40, -0.78), Vector3(0.14, 1.58, 0.06), "paint", 0.02)
-	_box(root, Vector3(-0.11, HEAD_BOTTOM, -0.13), Vector3(0.11, 1.46, 0.13), "paint", 0.02)
-	_cyl(root, 0.085, 1.58, 1.80, "paint_dark", Vector3(0.0, 0.0, -0.02), 32)
-	_cyl(root, 0.09, 1.80, 1.815, "black", Vector3(0.0, 0.0, -0.02), 32)
-	# Palanca de la caña y botonera
-	_box(root, Vector3(0.11, 1.34, 0.02), Vector3(0.24, 1.35, 0.03), "chrome")
-	var ball := SphereMesh.new()
-	ball.radius = 0.014
-	ball.height = 0.028
-	_mi(root, ball, "red", Vector3(0.245, 1.345, 0.025))
-	_box(root, Vector3(-0.22, 1.20, 0.13), Vector3(-0.12, 1.34, 0.15), "paint_dark", 0.004)
-	_cyl(root, 0.012, 0.0, 0.01, "red", Vector3(-0.17, 1.30, 0.155) - Vector3(0.0, 0.0, 0.0), 16).rotation = Vector3(PI / 2.0, 0.0, 0.0)
-	# Mesa (se mueve a lo largo de x con la pieza, sobre el carro)
 	_table = Node3D.new()
 	_table.name = "Table"
 	_knee.add_child(_table)
-	_box(_table, Vector3(-TABLE_SIZE.x / 2.0, TABLE_Y - TABLE_SIZE.y, -TABLE_SIZE.z / 2.0), Vector3(TABLE_SIZE.x / 2.0, TABLE_Y, TABLE_SIZE.z / 2.0), "cast", 0.004)
-	for k in [-1, 0, 1]:
-		_box(_table, Vector3(-TABLE_SIZE.x / 2.0, TABLE_Y - 0.0005, float(k) * SLOT_PITCH - SLOT_W / 2.0), Vector3(TABLE_SIZE.x / 2.0, TABLE_Y + 0.0004, float(k) * SLOT_PITCH + SLOT_W / 2.0), "slot")
-	for side in [-1.0, 1.0]:  # volantes de la mesa en los extremos
-		var hw := TorusMesh.new()
-		hw.inner_radius = 0.055
-		hw.outer_radius = 0.065
-		_mi(_table, hw, "chrome", Vector3(side * (TABLE_SIZE.x / 2.0 + 0.04), TABLE_Y - 0.035, 0.0), Basis(Vector3.FORWARD, PI / 2.0))
+	var parts := MachineModel.attach(MODEL, { "Fijo": root, "Consola": _knee, "Mesa": _table, "VolanteI": _table, "VolanteD": _table }, _mats)
+	_wheels = [parts["VolanteI"], parts["VolanteD"]]
+	_screw = _cyl(root, 0.03, 0.09, 0.45, "chrome", Vector3(0.0, 0.0, 0.05), 20)
+	_dro = Label3D.new()
+	_dro.name = "Visualizador"
+	_dro.pixel_size = 0.00034
+	_dro.font = DRO_FONT
+	_dro.font_size = 64
+	_dro.outline_size = 0
+	_dro.modulate = Color("#5cf2c0")
+	_dro.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_dro.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_dro.position = DRO_AT
+	root.add_child(_dro)
 	for part in ["lower", "milled", "outside", "strip", "clamp_a", "clamp_b"]:
 		var mi := MeshInstance3D.new()
 		mi.name = "Pieza_" + part
@@ -233,6 +216,8 @@ func _build_machine() -> void:
 	_nozzle.name = "Nozzle"
 	add_child(_nozzle)
 	_mi(_nozzle, Shapes.revolve(PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.0, 0.006), Vector2(0.03, 0.0035), Vector2(0.03, 0.0)]), 16), "hose", Vector3.ZERO, Basis(Vector3.UP, PI * 0.5))
+	_hose = MachineModel.hose(_mats["hose"])
+	add_child(_hose)
 
 
 # ─── API ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -315,6 +300,11 @@ static func knee_rise(v: Dictionary) -> float:
 	return cut_height(v) - float(block_geometry(v)["cut_y"])
 
 
+## Lo que enseña el visualizador de la máquina: la mesa, la profundidad y el giro. Puro (tests).
+static func dro_text(v: Dictionary) -> String:
+	return ("X %8.2f\nZ %8.2f\nS %8.0f" % [float(v["x_mm"]), -float(v["ap_mm"]), float(v["rpm"])]).replace(".", ",")
+
+
 ## Aspecto de la pieza por material: el metal mecanizado con el color de chips.gd (F0 en sRGB lineal) y el bruto más
 ## oscuro (cascarilla, estimación visual).
 static func work_look(kind: String) -> Dictionary:
@@ -368,9 +358,19 @@ func _build_tool(v: Dictionary) -> void:
 			var rib := _mi(_tool_root, Shapes.helix_ribbon(r * 0.985, r * 0.985, pitch, turns, r * 0.55, maxi(16, int(turns * 48.0))), "flute", Vector3(0.0, lf / 2.0, 0.0))
 			rib.rotation = Vector3(0.0, -TAU * float(k) / float(z), 0.0)
 		_set_blur_ring(r, lf, _cut_y + lf / 2.0)
-	# Portaherramientas ISO 40 y la caña hasta el cabezal
-	_cyl(_tool_root, 0.032, top, top + 0.07, "steel_dark", Vector3.ZERO, 32)
-	_cyl(_tool_root, 0.040, top + 0.07, top + HOLDER_H, "black", Vector3.ZERO, 32)
+	# Portaherramientas ISO 40 (la tuerca o el plato, el cuerpo y la brida con su garganta) y la caña hasta el cabezal
+	var up := Basis(Vector3.BACK, PI / 2.0)
+	var h := top + HOLDER_H
+	_mi(_tool_root, Shapes.revolve(PackedVector2Array([Vector2(top, 0.0), Vector2(top, 0.020), Vector2(top + 0.004, 0.025), Vector2(top + 0.024, 0.025),
+		Vector2(top + 0.026, 0.022), Vector2(top + 0.030, 0.022), Vector2(top + 0.032, 0.0245), Vector2(h - 0.024, 0.0245), Vector2(h - 0.024, 0.0)]), 40),
+		"steel_dark", Vector3.ZERO, up)
+	_mi(_tool_root, Shapes.revolve(PackedVector2Array([Vector2(h - 0.026, 0.0), Vector2(h - 0.026, 0.0300), Vector2(h - 0.024, 0.0318), Vector2(h - 0.017, 0.0318),
+		Vector2(h - 0.014, 0.0275), Vector2(h - 0.010, 0.0275), Vector2(h - 0.007, 0.0318), Vector2(h - 0.002, 0.0318), Vector2(h, 0.0300), Vector2(h, 0.0)]), 48),
+		"steel", Vector3.ZERO, up)
+	for k in 8:  # las muescas de la llave en la tuerca
+		var a := TAU * float(k) / 8.0
+		var notch := _mi(_tool_root, _box_mesh(Vector3(0.0045, 0.012, 0.004)), "black", Vector3(sin(a) * 0.0238, top + 0.013, cos(a) * 0.0238))
+		notch.rotation = Vector3(0.0, a, 0.0)
 	_spindle.position = Vector3(0.0, _cut_y, 0.0)
 	var q0 := _cut_y + top + HOLDER_H
 	var qm := _quill.mesh as CylinderMesh
@@ -379,6 +379,7 @@ func _build_tool(v: Dictionary) -> void:
 	_nozzle.position = Vector3(-r - 0.05, _cut_y + 0.07, -r * 0.5 - 0.03)
 	var aim := Vector3(0.0, _cut_y + 0.004, 0.0) - _nozzle.position
 	_nozzle.basis = Basis.looking_at(aim, Vector3.UP)
+	MachineModel.place_hose(_hose, HOSE_AT, Vector3(-0.09, 0.0, 0.0), _nozzle.position, aim.normalized() * 0.09, 0.0075)
 
 
 ## Sube la consola (con el carro, la mesa y la pieza) y alarga su husillo desde la bancada.
@@ -418,6 +419,11 @@ static func _tool_color(tool_id: String) -> Color:
 
 func _update_block(v: Dictionary, g: Dictionary) -> void:
 	_table.position = Vector3(float(g["table_x"]), 0.0, 0.0)
+	for w: Node3D in _wheels:
+		w.rotation.x = fposmod(float(g["table_x"]) / TABLE_LEAD * TAU, TAU)
+	var shown := dro_text(v)
+	if _dro.text != shown:
+		_dro.text = shown
 	var length := float(g["length"])
 	var h := float(g["height"])
 	var ap := float(g["ap"])
@@ -466,7 +472,7 @@ func _update_views() -> void:
 		"detalle": { "target": zone + Vector3(0.01, -0.01, 0.0), "yaw": 30.0, "pitch": 32.0, "distance": clampf(6.0 * dc, 0.16, 0.6), "fov": 36.0 },
 		"frontal": { "target": zone, "yaw": 0.0, "pitch": 10.0, "distance": clampf(8.0 * dc, 0.3, 0.8), "fov": 36.0 },
 		"superior": { "target": zone, "yaw": 0.0, "pitch": 86.0, "distance": clampf(7.0 * dc, 0.28, 0.7), "fov": 36.0 },
-		"general": { "target": Vector3(0.0, 0.95, -0.2), "yaw": 32.0, "pitch": 16.0, "distance": 3.0, "fov": 38.0 },
+		"general": { "target": Vector3(0.10, 0.96, -0.15), "yaw": 30.0, "pitch": 10.0, "distance": 4.3, "fov": 38.0 },
 	})
 
 

@@ -12,6 +12,7 @@ const MillDrillState = preload("res://core/taller/mill_drill_state.gd")
 const Fmt = preload("res://app/taller/ui/fmt.gd")
 const Mill3D = preload("res://app/taller/mill3d/mill_3d.gd")
 const Drill3D = preload("res://app/taller/mill3d/drill_3d.gd")
+const MachineModel = preload("res://app/taller/mill3d/machine_model.gd")
 
 
 func _section() -> Control:
@@ -455,7 +456,7 @@ func test_geometria_de_las_escenas_3d() -> void:
 				var top := Drill3D.table_top(dv)
 				var gap := Drill3D.HEAD_BOTTOM - Drill3D.QUILL_REST - top
 				assert_true(gap >= Drill3D.SPINDLE_TABLE.x and gap <= Drill3D.SPINDLE_TABLE.y, "%s: husillo a %s m de la mesa" % [what, gap])
-				assert_true(top - 0.12 > Drill3D.BASE_TOP, "%s: la mesa por encima de la base" % what)
+				assert_true(top - 0.145 > Drill3D.BASE_TOP + 0.108, "%s: la abrazadera de la mesa por encima del pie de la columna" % what)
 				var travel := Drill3D.QUILL_REST + (MillDrillState.DRILL_CLEAR_MM + depth + float(dv["tip_mm"])) / 1000.0
 				assert_true(travel <= Drill3D.QUILL_STROKE, "%s: la caña baja %s m" % [what, travel])
 	# Fuera del árbol, las escenas guardan la vista para cuando se construyan (no pintan nada ni fallan)
@@ -464,6 +465,40 @@ func test_geometria_de_las_escenas_3d() -> void:
 		scene.call("set_state", pair[1])
 		assert_eq(scene.get("state"), pair[1], "%s: vista guardada" % pair[0])
 		scene.free()
+
+
+## Los modelos hechos con Blender: traen todas las partes que la escena mueve, con sus materiales, en las cotas que usa la
+## escena (la mesa, la nariz del husillo) y sin pasarse de triángulos para el teléfono.
+func test_modelos_de_las_maquinas() -> void:
+	var mats := MachineModel.materials(Color.WHITE, Color.WHITE)
+	for e: Array in [[Mill3D.MODEL, ["Fijo", "Consola", "Mesa", "VolanteI", "VolanteD"]], [Drill3D.MODEL, ["Fijo", "Mesa", "Manetas"]]]:
+		var root := Node3D.new()
+		var to := {}
+		for part: String in e[1]:
+			to[part] = root
+		var parts := MachineModel.attach(e[0], to, mats)
+		assert_eq(parts.size(), (e[1] as Array).size(), "todas las partes")
+		var tris := 0
+		for part: String in parts:
+			var mi: MeshInstance3D = parts[part]
+			for i in mi.mesh.get_surface_count():
+				assert_true(mi.get_surface_override_material(i) != null, "%s: material de la superficie %s" % [part, i])
+				tris += (mi.mesh as ArrayMesh).surface_get_array_index_len(i) / 3
+		assert_true(tris > 10000 and tris < 60000, "%s triángulos" % tris)
+		var top: AABB = (parts["Mesa"] as MeshInstance3D).get_aabb()
+		if e[0] == Mill3D.MODEL:
+			assert_near((parts["Mesa"] as MeshInstance3D).position.y, 0.0, 1e-6, 0.0, "la mesa, en el marco de la escena")
+			for w: String in ["VolanteI", "VolanteD"]:
+				assert_near((parts[w] as Node3D).position.y, Mill3D.TABLE_Y - 0.036, 1e-5, 0.0, "%s gira sobre el husillo de la mesa" % w)
+				assert_true(absf((parts[w] as Node3D).position.x) > Mill3D.TABLE_SIZE.x / 2.0, "%s, fuera de la mesa" % w)
+			assert_true(top.size.x > Mill3D.TABLE_SIZE.x, "la mesa mide lo de la ficha, más los soportes")
+		else:
+			assert_near(top.end.y, 0.0, 1e-4, 0.0, "la cara de arriba de la mesa, en y = 0")
+			assert_near(top.end.x, Drill3D.TABLE_SIZE.x / 2.0, 1e-3, 0.0, "el medio ancho de la mesa (por el otro lado asoma la manivela)")
+		root.free()
+	var md := MillDrillState.new()
+	assert_eq(Mill3D.dro_text({ "x_mm": 12.5, "ap_mm": 1.5, "rpm": 909.4 }), "X    12,50\nZ    -1,50\nS      909", "el visualizador")
+	assert_true(Mill3D.dro_text(md.mill_3d_view()).begins_with("X"), "y con la vista del estado")
 
 
 func test_modo_telefono_de_las_paginas_nuevas() -> void:
