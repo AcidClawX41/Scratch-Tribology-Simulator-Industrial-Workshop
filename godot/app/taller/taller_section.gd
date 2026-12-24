@@ -24,6 +24,7 @@ const DrillPage = preload("res://app/taller/ui/drill_page.gd")
 const RadialPage = preload("res://app/taller/ui/radial_page.gd")
 const SharpenerPage = preload("res://app/taller/ui/sharpener_page.gd")
 const CalcPage = preload("res://app/taller/ui/calc_page.gd")
+const SettingsFile = preload("res://app/common/settings_file.gd")
 const MachineSoundPlayer = preload("res://app/taller/machine_sound_player.gd")
 
 const COMPACT_W := 820.0
@@ -33,6 +34,9 @@ const TABS := [
 ]
 const NOTICE := "Valores orientativos: modelos con fuentes; sin medición publicada, estimación (docs/taller). Educativo: no es un procedimiento de taller ni de rescate."
 
+## Archivo de ajustes del programa (lo pone main.gd antes de mostrar la sección; vacío: no se guarda nada). El taller
+## guarda ahí [taller] machine y program, y los programas CNC, en taller.cfg, a su lado.
+var settings_path := ""
 var state: WorkshopState
 ## Estado de la fresadora y del taladro.
 var md: MillDrillState
@@ -53,7 +57,7 @@ func _ready() -> void:
 		resized.connect(_update_layout)
 	_update_layout()
 	_ensure_sound()
-	_show_page(state.machine, true)  # ya dentro del árbol: la página crea su escena 3D
+	_show_page(_page, true)  # ya dentro del árbol: la página crea su escena 3D
 
 
 ## Construye la sección (una sola vez); se puede llamar sin ventana.
@@ -117,6 +121,46 @@ func build() -> void:
 		p.process_mode = Node.PROCESS_MODE_DISABLED
 		holder.add_child(p)
 	_show_page(state.machine)
+	_restore()
+
+
+## La máquina y el programa de la última vez, y los programas de quien lo usa.
+func _restore() -> void:
+	if settings_path == "":
+		return
+	var cfg := ConfigFile.new()
+	cfg.load(settings_path)
+	pages["torno"].call("open_library", settings_path.get_base_dir().path_join("taller.cfg"), str(cfg.get_value("taller", "program", "")))
+	var last := str(cfg.get_value("taller", "machine", ""))
+	if tab_chips.has(last) and last != _page:
+		select_machine(last)
+
+
+func _remember() -> void:
+	if settings_path == "" or not _built:
+		return
+	var cfg := SettingsFile.open_or_new(settings_path)
+	if str(cfg.get_value("taller", "machine", "")) == _page and str(cfg.get_value("taller", "program", "")) == state.program_id:
+		return
+	cfg.set_value("taller", "machine", _page)
+	cfg.set_value("taller", "program", state.program_id)
+	SettingsFile.store(cfg, settings_path)
+
+
+## Al cerrar el programa, al pasar a segundo plano en el teléfono y al esconder la sección, se guarda dónde se estaba.
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_EXIT_TREE, NOTIFICATION_DISABLED]:
+		_remember()
+
+
+## Atrás de Android: sale del tutorial de afilado o vuelve al torno, la primera máquina.
+func go_back() -> bool:
+	if _page == "afiladora" and bool(pages["afiladora"].call("go_back")):
+		return true
+	if _page == str(TABS[0][0]):
+		return false
+	select_machine(str(TABS[0][0]))
+	return true
 
 
 ## Titular de la barra superior del programa (app/main.gd).

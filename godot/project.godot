@@ -8,6 +8,7 @@ config_version=5
 config/name="Tribology Simulator & Industrial Workshop"
 config/description="Tribología biológica y taller industrial: qué raya, corta o mecaniza a qué, y por qué."
 config/version="2.0.1"
+config/quit_on_go_back=false
 config/use_custom_user_dir=true
 config/custom_user_dir_name="TribologySimulatorWorkshop"
 config/project_settings_override="user://graficos.cfg"

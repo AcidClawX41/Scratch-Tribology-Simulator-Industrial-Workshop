@@ -16,8 +16,9 @@
 ##   Sin fundamentos(), el botón «Fundamentos» se oculta.
 ## - Sonido: cada sección usa su bus (el laboratorio, «Lab»; el taller, «Maquina»); el interruptor general silencia
 ##   «Master».
-## Ajustes en user://ajustes.cfg, sección [app]: section (bio o taller) y sound (true o false).
-## Gráficos (petición 50, solo en escritorio): el botón «Gráficos» del pie elige el renderizador, Vulkan (Forward+) u
+## Ajustes en user://ajustes.cfg, sección [app]: section (bio o taller), sound, volume (0-1), text_size (sobre el tamaño
+## automático) y saving (ahorro de batería).
+## Gráficos (petición 50, solo en escritorio): el botón «Ajustes» del pie elige el renderizador, Vulkan (Forward+) u
 ## OpenGL (Compatibility); se guarda en user://graficos.cfg, que Godot lee al arrancar, y el programa se reinicia
 ## (app/common/renderer_choice.gd).
 ## Escala: tamaño lógico = ventana / escala de la pantalla (sin estirar el lienzo de 1240 × 880 del proyecto), para
@@ -40,6 +41,9 @@ const SfxPlayer = preload("res://app/common/sfx_player.gd")
 const WrapBox = preload("res://app/common/wrap_box.gd")
 const DonateCard = preload("res://app/common/donate_card.gd")
 const RendererChoice = preload("res://app/common/renderer_choice.gd")
+const Device = preload("res://app/common/device.gd")
+const SettingsFile = preload("res://app/common/settings_file.gd")
+const ValueSlider = preload("res://app/common/value_slider.gd")
 
 const SETTINGS := "user://ajustes.cfg"
 const LAB_SCENE := "res://app/lab/lab_section.tscn"
@@ -65,6 +69,8 @@ const NARROW_HEADLINES := [21, 20, 19, 18, 17]
 const NARROW_KICKER := [[2, 11], [1, 11], [0, 11], [0, 10]]
 ## Alto mínimo de lo que se pulsa con el dedo en el teléfono (los botones del pie y el de cerrar las hojas).
 const TOUCH_MIN := 44.0
+## Con el botón Atrás de Android, la segunda pulsación dentro de este tiempo (s) sale del programa.
+const EXIT_WINDOW_S := 2.5
 ## Margen lateral de la barra de arriba (el de bar_pad, a los dos lados).
 const BAR_PAD_X := 32.0
 
@@ -104,6 +110,21 @@ var restarter: Callable = func() -> void: RendererChoice.restart(get_tree())
 var link_opener: Callable = func(url: String) -> void: OS.shell_open(url)
 ## La fecha del texto de las donaciones (la edad de Eric, petición 41): la del sistema, o esta si no está vacía (tests).
 var today_override: Dictionary = {}
+## Ajustes de la hoja: tamaño (sobre el automático), volumen (0–1) y ahorro de batería.
+var text_size := 1.0
+var volume := 1.0
+var saving := false
+var size_picker: Segmented
+var volume_slider: ValueSlider
+var saving_check: CheckButton
+## Lo que tapan la muesca, las esquinas y el teclado en cada borde (los tests ponen su fuente) y cómo se sale.
+var insets := Vector4.ZERO
+var insets_source: Callable = func() -> Vector4: return Device.current_insets(_scale_now())
+var quitter: Callable = func() -> void: get_tree().quit()
+var toast: PanelContainer
+var _toast_left := 0.0
+var _root: VBoxContainer
+var _focused := true
 var _built := false
 var _mute_serial := 0
 var _glows: Array = []
@@ -120,20 +141,70 @@ var foot: HBoxContainer
 
 
 func _ready() -> void:
+	_load_device_settings()
 	_apply_window()
 	setup()
+	_apply_power()
 	show_section(_initial_section())
 
 
-## Escala de la interfaz: la de la pantalla (Retina ×2, teléfonos ×2-×3) o la de --escala=N.
+## Escala de la interfaz: la de la pantalla (Device.auto_scale) por el tamaño elegido en «Ajustes», o la de --escala=N.
 func ui_scale() -> float:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--escala="):
 			return clampf(float(a.substr(9)), 0.5, 4.0)
-	var s := DisplayServer.screen_get_scale()
-	if OS.has_feature("mobile") and s <= 1.0:
-		s = DisplayServer.screen_get_dpi() / 160.0
-	return clampf(s, 1.0, 4.0)
+	return clampf(Device.current_auto_scale() * text_size, 0.5, 4.0)
+
+
+func _scale_now() -> float:
+	var win := get_window() if is_inside_tree() else null
+	return win.content_scale_factor if win != null else 1.0
+
+
+## El tamaño elegido en «Ajustes», al momento.
+func set_text_size(f: float) -> void:
+	text_size = clampf(f, 0.5, 2.0)
+	_save("text_size", text_size)
+	var win := get_window() if is_inside_tree() else null
+	if win != null and get_viewport() == win:
+		win.content_scale_factor = ui_scale()
+		win.min_size = _min_window(ui_scale())
+
+
+## Tamaño mínimo de la ventana: el de un teléfono pequeño, pero nunca más que la pantalla.
+func _min_window(s: float) -> Vector2i:
+	var screen := Vector2(DisplayServer.screen_get_usable_rect(get_window().current_screen).size) * 0.9
+	var want := Vector2(360, 560) * s
+	return Vector2i(want.min(screen) if screen.x > 0.0 and screen.y > 0.0 else want)
+
+
+func _load_device_settings() -> void:
+	var ts: Variant = _setting("text_size", 1.0)
+	text_size = clampf(float(ts), 0.5, 2.0) if ts is float or ts is int else 1.0
+	var v: Variant = _setting("volume", 1.0)
+	volume = clampf(float(v), 0.0, 1.0) if v is float or v is int else 1.0
+	saving = bool(_setting("saving", false))
+
+
+## Ahorro: menos fotogramas y, si en la pantalla no cambia nada, ninguno. En segundo plano, siempre a pocos.
+func _apply_power() -> void:
+	Engine.max_fps = Device.fps_limit(saving, _focused)
+	OS.low_processor_usage_mode = saving
+
+
+func set_saving(on: bool) -> void:
+	saving = on
+	_save("saving", on)
+	_apply_power()
+
+
+## Volumen general (0–1). Suelto el deslizador, se guarda (no en cada paso).
+func set_volume(v: float) -> void:
+	volume = clampf(v, 0.0, 1.0)
+	_apply_sound()
+	if volume_slider != null:
+		var t := "%d %%" % roundi(volume * 100.0)
+		volume_slider.set_value(volume, t, t)
 
 
 func _apply_window() -> void:
@@ -144,7 +215,7 @@ func _apply_window() -> void:
 	var s := ui_scale()
 	win.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	win.content_scale_factor = s
-	win.min_size = Vector2i(Vector2(360, 560) * s)
+	win.min_size = _min_window(s)
 	# En una pantalla HiDPI de escritorio, la ventana del proyecto (1240 × 880 px) se quedaría en la mitad de su
 	# tamaño lógico: se agranda hasta el de diseño, sin salirse de la pantalla.
 	if s > 1.0 and not OS.has_feature("mobile") and win.mode == Window.MODE_WINDOWED:
@@ -164,9 +235,11 @@ func setup() -> void:
 	art = ArtCache.new()
 	ui_sound = SfxPlayer.new("Master")
 	add_child(ui_sound)
+	_load_device_settings()
 	sound_on = bool(_setting("sound", true))
 	_apply_sound()
 	var root := Ui.vbox(0)
+	_root = root
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
 	var bar_pad := Ui.margin(16, 12, 16, 10)
@@ -232,13 +305,12 @@ func setup() -> void:
 	credits_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	credits_button.pressed.connect(show_credits)
 	foot.add_child(credits_button)
-	if RendererChoice.available():
-		graphics_button = Pill.new("Gráficos", "FooterLink", false)
-		graphics_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		graphics_button.tooltip_text = "Elegir el renderizador: %s u OpenGL" % RendererChoice.label("vulkan").get_slice(" ", 0)
-		graphics_button.accessibility_name = graphics_button.tooltip_text
-		graphics_button.pressed.connect(show_graphics)
-		foot.add_child(graphics_button)
+	graphics_button = Pill.new("Ajustes", "FooterLink", false)
+	graphics_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	graphics_button.tooltip_text = "Ajustes: tamaño de la letra, volumen, batería y gráficos"
+	graphics_button.accessibility_name = graphics_button.tooltip_text
+	graphics_button.pressed.connect(show_graphics)
+	foot.add_child(graphics_button)
 	foot_pad.add_child(foot)
 	root.add_child(foot_pad)
 	footer_label.text = footer_note(version())
@@ -249,9 +321,9 @@ func setup() -> void:
 	add_child(credits_overlay)
 	donate_overlay = Overlay.new(AppInfo.DONATE_TITLE)
 	add_child(donate_overlay)
-	if graphics_button != null:
-		graphics_overlay = Overlay.new("Gráficos")
-		add_child(graphics_overlay)
+	graphics_overlay = Overlay.new("Ajustes")
+	add_child(graphics_overlay)
+	_build_toast()
 	_update_sound_button()
 	resized.connect(_layout)
 	_layout()
@@ -287,8 +359,7 @@ func _layout() -> void:
 		# TOUCH_MIN de alto; la versión y la licencia están en «Créditos»
 		footer_label.visible = not narrow
 		for b: Control in [fund_button, sound_button, donate_button, credits_button, graphics_button]:
-			if b != null:
-				b.custom_minimum_size.y = TOUCH_MIN if narrow else 0.0
+			b.custom_minimum_size.y = TOUCH_MIN if narrow else 0.0
 		# el titular del teléfono salta a dos líneas antes que cortarse; en escritorio, se encoge (_fit_bar). Con el ajuste de
 		# línea, ni recorte ni puntos suspensivos: con ellos, Godot le da 1 px de alto mínimo y el titular desaparece
 		headline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if narrow else TextServer.AUTOWRAP_OFF
@@ -313,21 +384,20 @@ func _fit_bar() -> void:
 	if _narrow:
 		_set_bar_level(BAR_LEVELS - 1)
 		topbar.row_min = 0.0
-		var full := size.x - BAR_PAD_X
+		var full := size.x - BAR_PAD_X - insets.x - insets.z
 		# en un teléfono muy estrecho (360 px), también la tribología va con su nombre corto
 		if selector.get_combined_minimum_size().x > full:
 			_label_sections(true, true)
-		# «Gráficos» solo existe en escritorio: en una ventana más estrecha que el pie, se esconde (ensanchaba la página)
-		if graphics_button != null:
-			graphics_button.visible = true
-			graphics_button.visible = foot.get_combined_minimum_size().x <= full
+		# «Ajustes», con su texto si cabe en el pie; si no, solo el engranaje
+		_label_settings_button(true)
+		if foot.get_combined_minimum_size().x > full:
+			_label_settings_button(false)
 		_fit_kicker(full - _logo_width())
 		_set_narrow_headline(full - _logo_width())
 		return
 	_fit_kicker(INF)
-	if graphics_button != null:
-		graphics_button.visible = true
-	var avail := size.x - BAR_PAD_X
+	_label_settings_button(true)
+	var avail := size.x - BAR_PAD_X - insets.x - insets.z
 	if avail <= 0.0:  # sin tamaño todavía (los tests sin árbol): la barra entera
 		_set_bar_level(0)
 		headline.add_theme_font_size_override("font_size", HEADLINE_SIZES[0])
@@ -430,8 +500,88 @@ static func _text_width(l: Label, text: String, fs: int) -> float:
 	return l.get_theme_font(&"font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	art.poll()
+	apply_insets(insets_source.call())
+	if _toast_left > 0.0:
+		_toast_left -= delta
+		if _toast_left <= 0.0:
+			toast.visible = false
+
+
+## Aparta la interfaz de la muesca, de las esquinas y del teclado del teléfono.
+func apply_insets(v: Vector4) -> void:
+	if v == insets:
+		return
+	insets = v
+	_root.offset_left = v.x
+	_root.offset_top = v.y
+	_root.offset_right = -v.z
+	_root.offset_bottom = -v.w
+	for o: Overlay in [fund_overlay, credits_overlay, donate_overlay, graphics_overlay]:
+		o.set_insets(v)
+	_layout()
+
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			go_back()
+		NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_FOCUS_OUT:
+			_focused = what == NOTIFICATION_APPLICATION_FOCUS_IN
+			if _built:
+				_apply_power()
+
+
+## El botón (o el gesto) Atrás de Android: cierra lo último que se ha abierto y, si no hay nada abierto, sale con una
+## segunda pulsación. Antes cerraba el programa a la primera.
+func go_back() -> void:
+	for o: Overlay in [fund_overlay, credits_overlay, donate_overlay, graphics_overlay]:
+		if o.visible:
+			o.close()
+			return
+	if is_inside_tree():
+		var subs := get_viewport().get_embedded_subwindows()
+		for i in range(subs.size() - 1, -1, -1):
+			if subs[i].visible:
+				subs[i].hide()
+				return
+	var page: Control = pages.get(current)
+	if page != null and page.has_method("go_back") and bool(page.call("go_back")):
+		return
+	if _toast_left > 0.0:
+		quitter.call()
+		return
+	show_toast("Pulsa Atrás otra vez para salir")
+
+
+func _build_toast() -> void:
+	toast = PanelContainer.new()
+	toast.theme_type_variation = &"Sheet"
+	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast.add_child(Ui.label("", "Body"))
+	toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	toast.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	toast.visible = false
+	add_child(toast)
+
+
+func show_toast(text: String) -> void:
+	(toast.get_child(0) as Label).text = text
+	toast.offset_bottom = -72.0 - insets.w
+	toast.visible = true
+	_toast_left = EXIT_WINDOW_S
+
+
+## F11: pantalla completa (escritorio).
+func _unhandled_key_input(e: InputEvent) -> void:
+	var k := e as InputEventKey
+	if k == null or not k.pressed or k.echo or k.keycode != KEY_F11 or OS.has_feature("mobile"):
+		return
+	var win := get_window()
+	win.mode = Window.MODE_WINDOWED if win.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+	get_viewport().set_input_as_handled()
 
 
 func _exit_tree() -> void:
@@ -638,17 +788,63 @@ func _fill_credits() -> void:
 		c.add_child(_text_block(String(lic[k])))
 
 
-## Hoja de gráficos: con qué renderizador va el programa ahora, las dos opciones con lo que cambia cada una y el botón
+func _label_settings_button(with_text: bool) -> void:
+	graphics_button.text = "Ajustes" if with_text else ""
+	graphics_button.icon = null if with_text else AppTheme.gear_icon()
+
+
+## Hoja de ajustes: tamaño de la letra, volumen, batería y, en escritorio, el renderizador.
+## Gráficos: con qué renderizador va el programa ahora, las dos opciones con lo que cambia cada una y el botón
 ## de reiniciar, que se enciende cuando lo elegido no es lo que va ahora.
 func show_graphics() -> void:
-	if graphics_overlay == null:
-		return
 	if graphics_overlay.content.get_child_count() == 0:
-		_fill_graphics()
+		_fill_settings()
+	size_picker.set_value(_size_id())
+	set_volume(volume)
+	saving_check.set_pressed_no_signal(saving)
+	if not RendererChoice.available():
+		graphics_overlay.open()
+		return
 	var want := RendererChoice.saved(renderer_path)
 	graphics_picker.set_value(want if want != "" else RendererChoice.current())
 	_update_graphics()
 	graphics_overlay.open()
+
+
+func _fill_settings() -> void:
+	var c := graphics_overlay.content
+	c.add_child(Ui.sub_label("Tamaño de la letra y los botones"))
+	var opts := []
+	for s: Array in Device.SIZES:
+		opts.append({ "id": s[0], "label": s[1] })
+	size_picker = Segmented.new(opts, _size_id(), "Tamaño de la letra")
+	size_picker.selected.connect(func(id: String) -> void: set_text_size(float(id)))
+	var flow := ScrollContainer.new()  # en un teléfono estrecho, las seis opciones se deslizan de lado
+	flow.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	flow.add_child(size_picker)
+	c.add_child(flow)
+	c.add_child(Ui.para("100 % es lo que pide tu pantalla.", "Note"))
+	volume_slider = ValueSlider.new("Volumen", "", 0.0, 1.0, 0.05)
+	volume_slider.value_changed.connect(set_volume)
+	volume_slider.slider.drag_ended.connect(func(_c: bool) -> void: _save("volume", volume))
+	c.add_child(volume_slider)
+	saving_check = CheckButton.new()
+	saving_check.text = "Ahorrar batería"
+	saving_check.toggled.connect(set_saving)
+	c.add_child(saving_check)
+	c.add_child(Ui.para("A %d fotogramas por segundo, y ninguno si en la pantalla no se mueve nada. La física no cambia." % Device.SAVE_FPS, "Note"))
+	if RendererChoice.available():
+		c.add_child(Ui.sub_label("Gráficos"))
+		_fill_graphics()
+
+
+## La opción de tamaño más cercana a la guardada.
+func _size_id() -> String:
+	var best := "1"
+	for s: Array in Device.SIZES:
+		if absf(float(s[0]) - text_size) < absf(float(best) - text_size):
+			best = s[0]
+	return best
 
 
 func _fill_graphics() -> void:
@@ -822,7 +1018,9 @@ func _mute_after(serial: int) -> void:
 
 
 func _apply_sound() -> void:
-	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), not sound_on)
+	var bus := AudioServer.get_bus_index("Master")
+	AudioServer.set_bus_mute(bus, not sound_on or volume <= 0.0)
+	AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(volume, 0.001)))
 
 
 func _update_sound_button() -> void:
@@ -846,7 +1044,6 @@ func _setting(key: String, default: Variant) -> Variant:
 func _save(key: String, value: Variant) -> void:
 	if not remember:
 		return
-	var cfg := ConfigFile.new()
-	cfg.load(settings_path)
+	var cfg := SettingsFile.open_or_new(settings_path)
 	cfg.set_value("app", key, value)
-	cfg.save(settings_path)
+	SettingsFile.store(cfg, settings_path)

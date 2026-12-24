@@ -29,6 +29,12 @@ const LatheTools = preload("res://core/taller/lathe_tools.gd")
 const INCH := 25.4  # mm por pulgada (G70, p. 39)
 const FOOT_M := 0.3048  # m por pie: en pulgadas, la S de G96 va en pies/min (p. 65)
 const EPS := 1e-6
+## Aviso para dejar de interpretar (lo pone otro hilo): un bool que solo pasa de false a true.
+class Cancel:
+	extends RefCounted
+	var on := false
+
+
 const MAX_MOVES := 100000  # tope de movimientos de un programa (protege de pasos absurdos)
 const MAX_LINES := 50000
 const MAX_EXEC := 100000  # tope de bloques ejecutados (subrutinas, repeticiones y saltos sin fin)
@@ -170,6 +176,7 @@ static func parse_program(text: String, dialect: String = "fagor8055t") -> Dicti
 ##   (manual, 8.2.3, p. 133). Sin ella, la compensación toma D0 (R0 F0) y no desplaza la trayectoria.
 ## - machine: claves de MACHINE que se quieran cambiar (también comptype y compmode).
 ## - start: { r, z } posición inicial de la punta (mm, r en radio).
+## - cancel: un Cancel. Para interpretar en otro hilo y dejarlo a medias si el texto vuelve a cambiar.
 static func interpret_program(text: String, options: Dictionary = {}) -> Dictionary:
 	var it = load("res://core/taller/gcode.gd").new()
 	return it._run(text, options)
@@ -481,7 +488,10 @@ func _run(text: String, options: Dictionary) -> Dictionary:
 	var end_index := -1
 	var executed := 0
 	pc = 0
+	var cancel: Variant = options.get("cancel")
 	while true:
+		if cancel != null and cancel.on:
+			return {}
 		_rpt_unwind()
 		if pc >= blocks.size():
 			break

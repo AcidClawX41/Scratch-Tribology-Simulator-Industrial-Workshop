@@ -672,6 +672,14 @@ func start_tutorial(id: String) -> void:
 	_paint_guide(true)
 
 
+## Atrás de Android: con un tutorial en marcha, sale de él.
+func go_back() -> bool:
+	if not guide.active:
+		return false
+	stop_tutorial()
+	return true
+
+
 func stop_tutorial() -> void:
 	guide.stop()
 	_paint_guide(true)

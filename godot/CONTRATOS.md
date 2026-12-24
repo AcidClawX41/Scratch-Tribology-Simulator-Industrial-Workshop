@@ -242,8 +242,17 @@ bomberos, y ver qué corte sale más limpio o más sucio según el material del 
     «Fundamentos». Sin `fundamentos()`, el botón se oculta.
 - **Sonido.** El laboratorio suena por el bus «Lab» y el taller por «Maquina» y «MaquinaCorte». El interruptor
   general silencia «Master».
-- **Ajustes.** En `user://ajustes.cfg`, sección `[app]`: `section` (`bio` o `taller`) y `sound`. Cada sección guarda
-  lo suyo en otras secciones del mismo archivo.
+- **Ajustes.** En `user://ajustes.cfg`, sección `[app]`: `section` (`bio` o `taller`), `sound`, `volume` (0–1),
+  `text_size` (sobre la escala automática) y `saving`. Cada sección guarda lo suyo en otras secciones del mismo archivo;
+  el taller, `[taller]` `machine` y `program`, y los programas CNC en `user://taller.cfg`
+  (`core/taller/program_library.gd`). Se escribe siempre con `app/common/settings_file.gd`: un archivo ilegible se aparta
+  como `.roto` y un corte a mitad de escritura no deja el bueno a medias.
+- **Aparato** (`app/common/device.gd`): escala automática (en Windows, por los puntos por pulgada; en X11, solo
+  `GDK_SCALE`), zona segura y teclado del teléfono (`main.insets`) y límite de fotogramas.
+- **Atrás de Android.** `quit_on_go_back` está apagado. `main.go_back()` cierra la hoja o el menú abiertos; si no hay,
+  llama a `go_back() -> bool` de la sección (opcional: `true` si ha hecho algo); si no, sale con una segunda pulsación.
+- **Programas en otro hilo.** `Gcode.interpret_program(text, { "cancel": Gcode.Cancel })` se puede dejar a medias; la
+  página del torno interpreta así lo que se escribe y pasa el resultado a `WorkshopState.set_program_text(text, interp)`.
 - **Vulkan en la nube (petición 50).** Con `mesa-vulkan-drivers` (lavapipe, Vulkan por software) se compila y se captura
   en Vulkan · Forward+ (`VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json` y `--rendering-driver vulkan
   --rendering-method forward_plus`). `tools/shader_check.gd` compila todos los sombreadores de `app/` uno a uno: un
@@ -252,7 +261,7 @@ bomberos, y ver qué corte sale más limpio o más sucio según el material del 
 - **Nombres en los sombreadores con `#include`.** Una variable local de un `.gdshaderinc` no puede llamarse como un
   uniform de un sombreador que lo incluye: en Vulkan, Godot la traduce como el uniform y el sombreador no compila (en
   OpenGL sí). Fue `cracks` en `claw_material.gdshaderinc` frente a `uniform vec4 cracks[4]` de `keratin.gdshader`.
-- **Gráficos (petición 50, solo en escritorio).** El botón «Gráficos» del pie elige el renderizador
+- **Gráficos (petición 50, solo en escritorio).** El botón «Ajustes» del pie elige el renderizador
   (`app/common/renderer_choice.gd`): se escribe en `user://graficos.cfg`, que `project.godot` lee al arrancar
   (`application/config/project_settings_override`), y el programa se reinicia sin los argumentos que fuerzan otro
   renderizador. Los tests usan su propia ruta y nunca escriben ese archivo.

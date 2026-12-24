@@ -16,6 +16,9 @@ const Fmt = preload("res://app/taller/ui/fmt.gd")
 const Card = preload("res://app/taller/ui/card.gd")
 const TwoPane = preload("res://app/taller/ui/two_pane.gd")
 const View3D = preload("res://app/taller/ui/view3d.gd")
+const Gcode = preload("res://core/taller/gcode.gd")
+const Library = preload("res://core/taller/program_library.gd")
+const SettingsFile = preload("res://app/common/settings_file.gd")
 const ProfileView = preload("res://app/taller/ui/profile_view.gd")
 
 const LATHE_SCENE := "res://app/taller/lathe_3d.tscn"
@@ -85,6 +88,21 @@ var tool_opt: OptionButton
 var work_opt: OptionButton
 var coolant_check: CheckButton
 
+# Programas propios
+var library := Library.new()
+var library_path := ""  # vacío: no se guarda nada (tests, demo)
+var draft_label: Label
+var name_edit: LineEdit
+var saved_opt: OptionButton
+var saved_row: Control
+var file_note: Label
+var file_dialog: FileDialog = null
+# Interpretación en otro hilo (dentro del árbol): el texto en curso, su aviso de parada y el resultado
+var _job := -1
+var _job_text := ""
+var _job_cancel: Gcode.Cancel = null
+var _job_out := {}
+
 var _serial := -1  # lathe_serial ya configurado en la escena 3D
 var _shown_report: Variant = null
 var _edit_left := -1.0
@@ -143,7 +161,7 @@ func _build_piece_card() -> void:
 	var mc := Style.chips(MODES, func(id: String) -> void: state.set_lathe_mode(id))
 	mode_chips = mc.buttons
 	piece_card.body.add_child(mc.box)
-	var pc := Style.chips(PROGRAMS, func(id: String) -> void: state.set_program(id))
+	var pc := Style.chips(PROGRAMS, open_program)
 	program_chips = pc.buttons
 	program_row = pc.box
 	piece_card.body.add_child(program_row)
@@ -323,14 +341,263 @@ func _build_program_card() -> void:
 	program_card.body.add_child(editor)
 	var row := HBoxContainer.new()
 	var restore := Style.button("Restaurar el ejemplo")
-	restore.pressed.connect(func() -> void: state.set_program(state.program_id))
+	restore.pressed.connect(restore_example)
 	row.add_child(restore)
 	program_card.body.add_child(row)
+	draft_label = Style.label("", "TallerNota", true)
+	program_card.body.add_child(draft_label)
 	error_list = VBoxContainer.new()
 	program_card.body.add_child(error_list)
 	warning_list = VBoxContainer.new()
 	program_card.body.add_child(warning_list)
+	_build_library_rows()
 	pane.side.add_child(program_card)
+
+
+func _build_library_rows() -> void:
+	var b := program_card.body
+	b.add_child(Style.label("Mis programas", "TallerTenue"))
+	var save_row := HBoxContainer.new()
+	name_edit = LineEdit.new()
+	name_edit.placeholder_text = "Nombre del programa"
+	name_edit.max_length = Library.NAME_MAX
+	name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_edit.text_submitted.connect(func(_t: String) -> void: save_as(name_edit.text))
+	save_row.add_child(name_edit)
+	var save := Style.button("Guardar")
+	save.pressed.connect(func() -> void: save_as(name_edit.text))
+	save_row.add_child(save)
+	b.add_child(save_row)
+	saved_row = HBoxContainer.new()
+	saved_opt = OptionButton.new()
+	saved_opt.focus_mode = Control.FOCUS_NONE
+	saved_opt.clip_text = true
+	saved_opt.fit_to_longest_item = false
+	saved_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	saved_row.add_child(saved_opt)
+	var open := Style.button("Abrir")
+	open.pressed.connect(func() -> void: open_saved(_picked_saved()))
+	saved_row.add_child(open)
+	var del := Style.button("Borrar", "TallerPeligro")
+	del.pressed.connect(func() -> void: delete_saved(_picked_saved()))
+	saved_row.add_child(del)
+	b.add_child(saved_row)
+	var io := HFlowContainer.new()
+	var copy := Style.button("Copiar")
+	copy.tooltip_text = "Copia el programa entero para pegarlo en otro sitio"
+	copy.pressed.connect(func() -> void:
+		DisplayServer.clipboard_set(editor.text)
+		_say("Programa copiado."))
+	io.add_child(copy)
+	if not OS.has_feature("mobile") and not OS.has_feature("web"):
+		var imp := Style.button("Abrir un archivo…")
+		imp.pressed.connect(_ask_file.bind(FileDialog.FILE_MODE_OPEN_FILE))
+		io.add_child(imp)
+		var exp := Style.button("Guardar en un archivo…")
+		exp.pressed.connect(_ask_file.bind(FileDialog.FILE_MODE_SAVE_FILE))
+		io.add_child(exp)
+	b.add_child(io)
+	file_note = Style.label("", "TallerNota", true)
+	b.add_child(file_note)
+	_fill_saved()
+
+
+# ─────────────────────────── programas propios ───────────────────────────
+
+## Lee los programas guardados y abre el de la última vez.
+func open_library(path: String, last_program: String = "") -> void:
+	library_path = path
+	library.from_config(SettingsFile.open_or_new(path), Programs.EXAMPLE_PROGRAMS.keys())
+	_fill_saved()
+	open_program(last_program if Programs.EXAMPLE_PROGRAMS.has(last_program) else state.program_id)
+
+
+func _store_library() -> void:
+	if library_path != "" and SettingsFile.store(library.to_config(), library_path) != OK:
+		_say("No se ha podido guardar en el disco.")
+
+
+func _example_text(id: String) -> String:
+	return str(Programs.EXAMPLE_PROGRAMS[id]["text"])
+
+
+## Un programa de ejemplo, con lo que se haya cambiado en él la última vez.
+func open_program(id: String) -> void:
+	flush_edit()
+	var draft := str(library.drafts.get(id, _example_text(id)))
+	state.set_program(id)
+	_put_text(draft)
+
+
+## Tira los cambios y vuelve al ejemplo.
+func restore_example() -> void:
+	_edit_left = -1.0
+	_stop_job()
+	library.set_draft(state.program_id, "", "")
+	_store_library()
+	state.set_program(state.program_id)
+
+
+## Pone un texto en el editor y en el estado.
+func _put_text(text: String) -> void:
+	_edit_left = -1.0
+	if editor.text != text:
+		editor.text = text
+	_edit_left = -1.0
+	apply_editor_text()
+
+
+func save_as(name: String) -> void:
+	if _edit_left > 0.0:
+		apply_editor_text()
+	var n := library.put(name, state.program_id, editor.text)
+	if n == "":
+		_say("Escribe un nombre para guardarlo.")
+		return
+	_store_library()
+	_fill_saved(n)
+	name_edit.text = n
+	_say("Guardado como «%s»." % n)
+
+
+func _picked_saved() -> String:
+	return saved_opt.get_item_text(saved_opt.selected) if saved_opt.selected >= 0 else ""
+
+
+func open_saved(name: String) -> void:
+	if not library.saved.has(name):
+		return
+	flush_edit()
+	var e: Dictionary = library.saved[name]
+	var kept := _rescue_draft(str(e["base"]), str(e["text"]))
+	state.set_program(str(e["base"]))
+	_put_text(str(e["text"]))
+	name_edit.text = name
+	_say("Abierto «%s».%s" % [name, kept])
+
+
+## Abrir otro programa encima de un ejemplo con cambios sin guardar los perdería: antes se guardan con su propio nombre.
+## Devuelve la frase que lo dice («» si no había nada que salvar).
+func _rescue_draft(id: String, coming: String) -> String:
+	if not library.drafts.has(id):
+		return ""
+	var text := str(library.drafts[id])
+	if text == coming or library.saved.values().any(func(e: Dictionary) -> bool: return e["text"] == text):
+		return ""
+	var base := "Cambios en " + str((program_chips[id] as Button).text)
+	var n := base
+	var k := 2
+	while library.saved.has(n):
+		n = "%s (%d)" % [base, k]
+		k += 1
+	n = library.put(n, id, text)
+	_fill_saved()
+	return " Lo que tenías sin guardar está en «%s»." % n
+
+
+## Lo borrado se queda en el editor si era lo que había abierto.
+func delete_saved(name: String) -> void:
+	library.remove(name)
+	_store_library()
+	_fill_saved()
+	if name != "":
+		_say("Borrado «%s»." % name)
+
+
+func _fill_saved(pick: String = "") -> void:
+	saved_opt.clear()
+	for n: String in library.names():
+		saved_opt.add_item(n)
+		if n == pick:
+			saved_opt.select(saved_opt.item_count - 1)
+	saved_row.visible = saved_opt.item_count > 0
+
+
+func _say(text: String) -> void:
+	file_note.text = text
+
+
+func _ask_file(mode: int) -> void:
+	if file_dialog == null:
+		file_dialog = FileDialog.new()
+		file_dialog.access = FileDialog.ACCESS_FILESYSTEM
+		file_dialog.use_native_dialog = true
+		file_dialog.filters = PackedStringArray(["*.nc, *.pit, *.pim, *.cnc, *.txt ; Programas CNC"])
+		file_dialog.file_selected.connect(_on_file_picked)
+		add_child(file_dialog)
+	file_dialog.file_mode = mode as FileDialog.FileMode
+	if mode == FileDialog.FILE_MODE_SAVE_FILE:
+		file_dialog.current_file = (name_edit.text if name_edit.text != "" else state.program_id).validate_filename() + ".nc"
+	file_dialog.popup_centered(Vector2i(720, 520))
+
+
+func _on_file_picked(path: String) -> void:
+	if file_dialog.file_mode == FileDialog.FILE_MODE_SAVE_FILE:
+		export_to(path)
+	else:
+		import_from(path)
+
+
+func export_to(path: String) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null or not f.store_string(editor.text):
+		_say("No se ha podido escribir en %s." % path.get_file())
+		return
+	_say("Guardado en %s." % path.get_file())
+
+
+## Un archivo de texto: se abre en el editor con la pieza y la torreta de ahora.
+func import_from(path: String) -> void:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		_say("No se puede leer %s." % path.get_file())
+		return
+	if f.get_length() > Library.MAX_CHARS:
+		_say("%s es demasiado grande para ser un programa." % path.get_file())
+		return
+	var raw := f.get_buffer(f.get_length())
+	if raw.has(0):
+		_say("%s no es un archivo de texto." % path.get_file())
+		return
+	# los controles antiguos escriben en Latin-1: si no es UTF-8 válido, se lee así
+	if raw.size() >= 3 and raw.slice(0, 3) == PackedByteArray([0xEF, 0xBB, 0xBF]):
+		raw = raw.slice(3)
+	var text := raw.get_string_from_utf8()
+	if text.to_utf8_buffer() != raw:
+		text = _latin1(raw)
+	flush_edit()
+	var kept := _rescue_draft(state.program_id, text)
+	_put_text(text.replace("\r\n", "\n").replace("\r", "\n"))
+	name_edit.text = Library.clean_name(path.get_file().get_basename())
+	_say("Abierto %s.%s" % [path.get_file(), kept])
+
+
+static func _latin1(raw: PackedByteArray) -> String:
+	var out := PackedStringArray()
+	for c in raw:
+		out.append(String.chr(c))
+	return "".join(out)
+
+
+## Lo que aún no se ha interpretado (se escribe y se cierra el programa, o se cambia de pieza) no se pierde.
+func flush_edit() -> void:
+	if _edit_left > 0.0 or _job >= 0:
+		_edit_left = -1.0
+		_keep_draft(editor.text)
+
+
+func _keep_draft(text: String) -> void:
+	library.set_draft(state.program_id, text, _example_text(state.program_id))
+	_store_library()
+
+
+func _notification(what: int) -> void:
+	if state == null:
+		return
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_EXIT_TREE]:
+		flush_edit()
+		if what == NOTIFICATION_EXIT_TREE:
+			_stop_job()
 
 
 # ─────────────────────────── modo teléfono ───────────────────────────
@@ -416,6 +683,7 @@ func tick(delta: float) -> void:
 		_edit_left -= delta
 		if _edit_left <= 0.0:
 			apply_editor_text()
+	_poll_job()
 	var rd := state.lathe_readings()
 	_update_3d(rd)
 	_update_readouts(rd)
@@ -521,10 +789,61 @@ func _on_text_changed() -> void:
 	_edit_left = EDIT_DEBOUNCE_S
 
 
-## Lleva el texto del editor al estado (se reinterpreta y se pone un bruto nuevo).
+## Lleva el texto del editor al estado (se reinterpreta y se pone un bruto nuevo). Dentro del árbol se interpreta en otro
+## hilo: un (RPT) con miles de repeticiones tarda segundos y congelaba la pantalla.
 func apply_editor_text() -> void:
 	_edit_left = -1.0
-	state.set_program_text(editor.text)
+	var text := editor.text
+	_stop_job()
+	if text == state.program_text:
+		return
+	_keep_draft(text)
+	if not is_inside_tree():
+		state.set_program_text(text)
+		return
+	state.pause()
+	_job_text = text
+	_job_cancel = Gcode.Cancel.new()
+	_job_out = {}
+	var opts := state.interpret_options()
+	opts["cancel"] = _job_cancel
+	_job = WorkerThreadPool.add_task(_interpret_job.bind(text, opts, _job_out), false, "programa CNC")
+
+
+static func _interpret_job(text: String, opts: Dictionary, out: Dictionary) -> void:
+	out["interp"] = Gcode.interpret_program(text, opts)
+
+
+func is_reading() -> bool:
+	return _job >= 0
+
+
+func _poll_job() -> void:
+	if _job < 0:
+		return
+	btn_play.disabled = true
+	btn_step.disabled = true
+	status_label.text = "Leyendo el programa…"
+	status_label.visible = true
+	if not WorkerThreadPool.is_task_completed(_job):
+		return
+	WorkerThreadPool.wait_for_task_completion(_job)
+	_job = -1
+	btn_play.disabled = false
+	btn_step.disabled = false
+	state.set_program_text(_job_text, _job_out["interp"])
+	refresh()
+
+
+## Deja a medias la interpretación en curso (el intérprete lo mira en cada bloque: es cosa de microsegundos).
+func _stop_job() -> void:
+	if _job < 0:
+		return
+	_job_cancel.on = true
+	WorkerThreadPool.wait_for_task_completion(_job)
+	_job = -1
+	btn_play.disabled = false
+	btn_step.disabled = false
 
 
 # ─────────────────────────── cambios del estado ───────────────────────────
@@ -565,13 +884,15 @@ func refresh() -> void:
 	coolant_check.set_pressed_no_signal(state.coolant)
 	# Programa
 	editor.editable = cnc and not state.playing
-	if editor.text != state.program_text and _edit_left <= 0.0:
+	if editor.text != state.program_text and _edit_left <= 0.0 and _job < 0:
 		editor.text = state.program_text
 		_hl_line = -1
 	if not is_same(state.interp, _path_src) or _path_cnc != cnc:
 		_path_src = state.interp
 		_path_cnc = cnc
 		profile_view.set_path(state.interp.get("moves", []) if cnc else [])
+	draft_label.text = "Con tus cambios: se guardan solos. «Restaurar el ejemplo» los borra." if library.drafts.has(state.program_id) else ""
+	draft_label.visible = draft_label.text != ""
 	_mark_error_lines()
 	_fill_messages()
 	_fill_alarms()

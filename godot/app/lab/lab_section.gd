@@ -51,6 +51,7 @@ const RunButton = preload("res://app/lab/run_button.gd")
 const Bench = preload("res://app/lab/bench.gd")
 const Segmented = preload("res://app/common/segmented.gd")
 const CarePage = preload("res://app/lab/cetreria/care_page.gd")
+const SettingsFile = preload("res://app/common/settings_file.gd")
 
 ## Emite el titular de la barra superior del programa al cambiar de página (main.gd lo escucha si existe).
 signal headline_changed(text: String)
@@ -262,6 +263,14 @@ func _build() -> void:
 	page.add_child(model_note)
 	# al final: con el hueco de la barra reservado, el desplazamiento avisa de su tamaño nada más entrar en el árbol
 	scroll.resized.connect(_layout)
+
+
+## Atrás de Android: del coche en marcha o de la cetrería, al banco de ensayo.
+func go_back() -> bool:
+	if page == PAGE_BENCH:
+		return false
+	set_page(PAGE_BENCH)
+	return true
 
 
 ## Cambia de página (la barra de arriba): enseña sus tarjetas, esconde las de la otra y lo recuerda en los ajustes.
@@ -503,11 +512,10 @@ func _save_progress() -> void:
 func _save_settings(values: Dictionary) -> void:
 	if settings_path == "":
 		return
-	var cfg := ConfigFile.new()
-	cfg.load(settings_path)
+	var cfg := SettingsFile.open_or_new(settings_path)
 	for k: String in values:
 		cfg.set_value(SETTINGS_SECTION, k, values[k])
-	cfg.save(settings_path)
+	SettingsFile.store(cfg, settings_path)
 
 
 ## Enciende o apaga la vibración (el interruptor de la tarjeta de logros), con un pulso que lo confirma al encenderla.

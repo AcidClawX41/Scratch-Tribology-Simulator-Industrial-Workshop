@@ -322,6 +322,16 @@ static func speaker_icon(on: bool) -> Texture2D:
 		+ "<path d=\"M4 9v6h4l5 4V5L8 9H4z\" fill=\"%s\" stroke=\"none\"/>%s</svg>") % [col, col, waves])
 
 
+## Engranaje («Ajustes» en el pie del teléfono, cuando el texto no cabe). Dibujo propio.
+static func gear_icon() -> Texture2D:
+	var col := "#" + Palette.color("text").to_html(false)
+	var teeth := ""
+	for i in 8:
+		teeth += "<path d=\"M12 2.5v3.5\" transform=\"rotate(%d 12 12)\"/>" % (i * 45)
+	return icon_texture(("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" "
+		+ "stroke=\"%s\" stroke-width=\"2.4\" stroke-linecap=\"round\"><circle cx=\"12\" cy=\"12\" r=\"6\"/><circle cx=\"12\" cy=\"12\" r=\"1.6\"/>%s</svg>") % [col, teeth])
+
+
 ## Taza de café con un corazón y su vapor (el botón «Dona o invítame», petición 39). Dibujo propio.
 static func cup_icon(px := 18) -> Texture2D:
 	var col := "#" + Palette.color("rose").to_html(false)

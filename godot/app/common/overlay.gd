@@ -22,6 +22,8 @@ var sheet: PanelContainer
 var title_label: Label
 var close_button: Button
 var scroll: ScrollContainer
+## Lo que hay que dejar libre en cada borde (izquierda, arriba, derecha, abajo): la muesca y el teclado del teléfono.
+var insets := Vector4.ZERO
 ## Quién tenía el foco al abrir la hoja (vuelve a él al cerrarla).
 var _return_focus: Control
 
@@ -86,15 +88,21 @@ func close() -> void:
 	_return_focus = null
 
 
+func set_insets(v: Vector4) -> void:
+	insets = v
+	_layout()
+
+
 func _layout() -> void:
 	var narrow := size.x < NARROW
-	var w := minf(MAX_W, size.x - 24.0)
+	var free_w := size.x - insets.x - insets.z
+	var w := minf(MAX_W, free_w - 24.0)
 	var top := 12.0 if narrow else 40.0
 	close_button.custom_minimum_size.y = TOUCH_MIN if narrow else 0.0
-	var room := maxf(120.0, size.y - top - 12.0)
+	var room := maxf(120.0, size.y - insets.y - insets.w - top - 12.0)
 	# el alto del contenido más el de la cabecera y los márgenes de la hoja, hasta el de la ventana
 	var need := sheet.get_combined_minimum_size().y + content.get_combined_minimum_size().y
-	sheet.position = Vector2(floorf((size.x - w) / 2.0), top)
+	sheet.position = Vector2(insets.x + floorf((free_w - w) / 2.0), insets.y + top)
 	sheet.size = Vector2(w, clampf(need, 120.0, room))
 
 

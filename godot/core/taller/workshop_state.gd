@@ -178,15 +178,24 @@ func set_program(id: String) -> void:
 
 
 ## Texto del programa editado: se vuelve a interpretar (errores y avisos con su línea) y se pone un bruto nuevo.
-func set_program_text(text: String) -> void:
+## ready_interp: la interpretación de ese texto, si ya se ha hecho en otro hilo con interpret_options().
+func set_program_text(text: String, ready_interp: Dictionary = {}) -> void:
 	if text == program_text:
 		return
 	program_text = text
-	_interpret()
+	if ready_interp.is_empty():
+		_interpret()
+	else:
+		interp = ready_interp
 	if lathe_mode == "cnc":
 		_new_lathe()
 	status = ""
 	changed.emit()
+
+
+## Con qué se interpreta el programa de ahora (tablas de la torreta de su ejemplo).
+func interpret_options() -> Dictionary:
+	return Programs.options(program_id)
 
 
 ## «cnc» (el programa manda) o «manual» (torno paralelo con manivelas). Cada modo es otra máquina: bruto nuevo.
