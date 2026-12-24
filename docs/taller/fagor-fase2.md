@@ -126,7 +126,8 @@ marcha y no admite la compensación.
   roscado sincronizado y vuelta en G00 al punto de aproximación a la distancia D del tramo roscado. El ciclo acaba en
   el punto de aproximación y anula la compensación (p. 192).
 - **Errores** con su página: I = 0 (p. 187), B = 0 (p. 188), C = 0 (p. 189), A ≥ 60°, L ≥ I, J tan larga como la rosca.
-- **No soportado (fase 2)**: rosca interior (I < 0: el torno simulado no tiene barras de interior), reparación K/W y U,
+- **Rosca interior** (I < 0): ver [torno-interior-fanuc.md](torno-interior-fanuc.md).
+- **No soportado (fase 2)**: reparación K/W y U,
   paso variable M, tipos de entrada H y zigzag (A < 0), varias entradas V (se pueden hacer con varios G86 que solo
   cambien W, p. 190) y roscar alejándose del plato. **G87** (roscado frontal, p. 193) no cabe en el modelo
   axisimétrico: la espiral de la cara no es una sección r(z).
@@ -189,7 +190,9 @@ tiene tolerancia propia en ISO 965-1 (lo absorbe Td2): el plano usa ±Td2/cot 30
 
 Resultado del programa al plano: d 19,794 · d2 18,253 · d3 16,810 · P 2,5000 · rosca completa 20,85 mm · nota 10.
 
-## 5. Contraste con Fanuc (dialecto fanucT, solo tabla)
+## 5. Contraste con Fanuc
+
+El simulador también ejecuta Fanuc T: ver [torno-interior-fanuc.md](torno-interior-fanuc.md).
 
 | Código | Fanuc T (sistema A) | Fagor 8055 T |
 |---|---|---|

@@ -16,6 +16,7 @@ mecanizado, el torno, la radial y la afiladora.
 |---|---|---|
 | `core/taller/cutting.gd`, `work_materials.gd`, `tool_materials.gd` | Fuerza y potencia de corte (Kienzle), torneado, fresado y taladrado; catálogos de pieza, herramienta, recubrimientos y grupos ISO 513 | [fuentes-u5](taller/fuentes-u5.md) |
 | `core/taller/lathe.gd`, `lathe_tools.gd` | Núcleo del torno: perfil r(z), estampado de la punta, alarmas, mando manual, rugosidad medida | [fuentes-u3](taller/fuentes-u3.md) |
+| `core/taller/lathe_bore.gd`, `gcode_fanuc.gd` | Interior de la pieza (taladrar, mandrinar, roscar por dentro) y dialecto Fanuc T | [torno-interior-fanuc](taller/torno-interior-fanuc.md) |
 | `core/taller/gcode*.gd` | Control compatible con el Fagor 8055 T: lector, intérprete, ciclos G68/G69/G81/G82 y programas de ejemplo | [fuentes-u4](taller/fuentes-u4.md) |
 | `core/taller/drawing.gd`, `inspection.gd` | Planos A y B (ISO 286, ISO 2768) e inspección de la pieza torneada con nota | [fuentes-u5](taller/fuentes-u5.md) |
 | `core/taller/abrasives.gd`, `panels.gd`, `radial.gd` | Abrasivos, granos, discos (EN 12413), paneles de coche y de rescate, corte de chapa con la radial | [fuentes-u6](taller/fuentes-u6.md) |
@@ -170,8 +171,9 @@ mecanizado, el torno, la radial y la afiladora.
 
 ## 6. Pendientes (fases siguientes)
 
-- **Control Fagor, fase 2:** compensación del radio de la punta (G41/G42), roscado, más ciclos y subrutinas.
-  Después, el dialecto Fanuc.
+- **Torno:** la flexión de la barra de mandrinar, el ranurado y el tronzado. La compensación G41/G42, el roscado, el
+  interior y el dialecto Fanuc ya están ([fagor-fase2](taller/fagor-fase2.md),
+  [torno-interior-fanuc](taller/torno-interior-fanuc.md)).
 - **Fresadora 3D.**
 - **Radial:**
   - el ancho de corte del disco de láminas (hoy no corta, sin dato verificado);

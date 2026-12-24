@@ -292,3 +292,60 @@ func test_modo_telefono() -> void:
 	s.call("_update_layout")
 	assert_false(s.get("compact"), "a 1240 px, dos columnas")
 	s.free()
+
+
+func test_interior_y_fanuc_en_pantalla() -> void:
+	var s := _section()
+	var lp: Control = s.get("pages").torno
+	var ws = s.get("state")
+	var chips: Dictionary = lp.get("program_chips")
+	for id in ws.PROGRAM_IDS:
+		assert_true(chips.has(id), "botón de %s" % id)
+	var card: Control = lp.get("program_card")
+	(chips["pieza_d"] as Button).pressed.emit()
+	_ticks(s, 2)
+	assert_eq(ws.piece, "D")
+	assert_true(ws.band.has("bore"), "banda del agujero para la capa de desviación")
+	assert_true((card.get("hint_label") as Label).text.contains("Fagor"))
+	(chips["fanuc_d"] as Button).pressed.emit()
+	_ticks(s, 2)
+	assert_eq(ws.interp["errors"], [])
+	assert_true((card.get("hint_label") as Label).text.contains("Fanuc"), "la tarjeta dice en qué lenguaje está")
+	assert_true((lp.get("highlighter") as CodeHighlighter).has_color_region("("), "comentarios entre paréntesis")
+	ws.set_speed(50.0)
+	ws.play()
+	for k in 4000:
+		if ws.report != null:
+			break
+		ws.advance(0.1)
+	_ticks(s, 2)
+	assert_true(ws.report != null and ws.report["passed"], "pieza D en Fanuc, a cota")
+	assert_true(ws.lathe.profile().has("ri"), "con su agujero")
+	s.free()
+
+
+func test_taladrar_y_mandrinar_en_manual() -> void:
+	var s := _section()
+	var ws = s.get("state")
+	var lp: Control = s.get("pages").torno
+	ws.set_lathe_mode("manual")
+	ws.set_piece("D")
+	ws.set_manual_tool("DIN345-HSS/D22")
+	ws.set_manual_rpm(355.0)
+	ws.manual_spindle("cw")
+	ws.lathe.place_tool(0.0, 3.0)
+	ws.set_manual_feed(0.2)
+	ws.manual_auto_feed("z", -1.0)
+	for k in 200:
+		ws.advance(0.1)
+	ws.manual_feed_stop()
+	_ticks(s, 2)
+	assert_eq(ws.lathe.alarms(), [], "taladrar en el eje no da alarma")
+	assert_true((lp.get("reads")["tool"] as Label).text.contains("broca Ø22"), lp.get("reads")["tool"].text)
+	var p: Dictionary = ws.lathe.profile()
+	assert_true(p.has("ri"), "ya hay agujero")
+	var deepest := 0.0
+	for v in p["ri"]:
+		deepest = maxf(deepest, v)
+	assert_near(deepest, 11.0, 0.0, 0.05, "Ø22")
+	s.free()

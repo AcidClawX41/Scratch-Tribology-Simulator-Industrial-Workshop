@@ -14,6 +14,8 @@ const VIEWS := {
 	"superior": {"target": Vector3(-0.10, 1.1, 0.03), "yaw": 0.0, "pitch": 78.0, "distance": 0.5, "fov": 38.0},
 	# Desde el lado ya mecanizado: la plaquita, la viruta y la superficie que va dejando
 	"detalle": {"target": Vector3.ZERO, "yaw": 72.0, "pitch": 20.0, "distance": 0.14, "fov": 36.0, "follow": true},
+	# La misma con una barra o una broca: desde delante y por encima, que la torreta queda detrás de la herramienta
+	"detalle_interior": {"target": Vector3.ZERO, "yaw": 14.0, "pitch": 36.0, "distance": 0.17, "fov": 36.0, "follow": true},
 }
 
 @export var smoothing := 4.0  ## 1/s: cuánto tarda en llegar a la vista pedida

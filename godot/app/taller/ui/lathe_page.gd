@@ -1,6 +1,6 @@
 ## Taller industrial · página del torno: la escena 3D (vistas de detalle, frontal, superior y general; capa de
-## acabado o de desviación del plano), la vista 2D de media sección con cotas y las tarjetas: pieza y control (CNC
-## Fagor 8055 T o torno paralelo), reproducción, mando manual, lecturas en vivo, informe de inspección, alarmas y el
+## acabado o de desviación del plano; corte para ver el interior), la vista 2D de media sección con cotas y las tarjetas:
+## pieza y control (CNC Fagor 8055 T o Fanuc T, según el programa, o torno paralelo), reproducción, mando manual, lecturas en vivo, informe de inspección, alarmas y el
 ## programa editable con sus errores señalados.
 ## Todo lo que enseña sale de WorkshopState (core/taller/workshop_state.gd): aquí no se calcula nada del mecanizado.
 ## La sección llama a tick() en cada fotograma y a refresh() cuando el estado emite changed.
@@ -25,9 +25,10 @@ const LATHE_SCENE := "res://app/taller/lathe_3d.tscn"
 const VIEWS := [["detalle", "Detalle"], ["frontal", "Frontal"], ["superior", "Superior"], ["general", "General"]]
 const OVERLAYS := [["acabado", "Acabado (Ra)"], ["desviacion", "Desviación del plano"]]
 const PROGRAMS := [["pieza_a", "Pieza A · eje"], ["pieza_b", "Pieza B · bulón"], ["pieza_a_g42", "A con G42"],
-	["pieza_b_g42", "B con G42 y RPT"], ["pieza_c", "Pieza C · rosca M20"], ["errores", "Con 3 errores"]]
-const MODES := [["cnc", "CNC Fagor 8055 T"], ["manual", "Manual (paralelo)"]]
-const PIECES := [["A", "Bruto A · Ø50"], ["B", "Bruto B · Ø40"], ["C", "Bruto C · Ø30"]]
+	["pieza_b_g42", "B con G42 y RPT"], ["pieza_c", "Pieza C · rosca M20"], ["pieza_d", "Pieza D · interior"],
+	["fanuc_a", "A en Fanuc"], ["fanuc_d", "D en Fanuc"], ["errores", "Con 3 errores"]]
+const MODES := [["cnc", "CNC Fagor o Fanuc"], ["manual", "Manual (paralelo)"]]
+const PIECES := [["A", "Bruto A · Ø50"], ["B", "Bruto B · Ø40"], ["C", "Bruto C · Ø30"], ["D", "Bruto D · Ø50 × 70"]]
 const MOTION := {
 	"rapid": "rápido", "feed": "avance", "arc": "arco", "dwell": "espera", "tool": "cambio de herramienta",
 	"spindle": "cabezal", "coolant": "taladrina", "jog": "manivela", "manual": "avance automático", "end": "fin",
@@ -54,6 +55,7 @@ var read_card: Card
 var report_card: Card
 var alarm_card: Card
 var program_card: Card
+var section_btn: Button
 var view_chips := {}
 var overlay_chips := {}
 var program_chips := {}
@@ -74,6 +76,7 @@ var pc_bar: ProgressBar
 var cut_note: Label
 var alarm_list: VBoxContainer
 var editor: TextEdit
+var highlighter: CodeHighlighter
 var error_list: VBoxContainer
 var warning_list: VBoxContainer
 var report_score: Label
@@ -103,6 +106,7 @@ var _job_text := ""
 var _job_cancel: Gcode.Cancel = null
 var _job_out := {}
 
+var _dialect := ""
 var _serial := -1  # lathe_serial ya configurado en la escena 3D
 var _shown_report: Variant = null
 var _edit_left := -1.0
@@ -110,6 +114,7 @@ var _hl_line := -1
 var _reveal_frames := 0
 var _draw_key := ""
 var _tool_key := ""
+var _section_piece := ""  # pieza para la que ya se ha decidido si se enseña en corte
 var _path_src: Variant = null  # interpretación cuya trayectoria tiene la vista 2D
 var _path_cnc := true  # modo con el que se le pasó (en manual no hay trayectoria de programa)
 var _built := false
@@ -142,6 +147,12 @@ func _build_visual() -> void:
 	var sep := VSeparator.new()
 	bar.add_child(sep)
 	overlay_chips = Style.chips(OVERLAYS, set_overlay, bar).buttons
+	bar.add_child(VSeparator.new())
+	section_btn = Style.button("Corte")
+	section_btn.toggle_mode = true
+	section_btn.tooltip_text = "Quita un cuarto de la pieza para ver el agujero por dentro"
+	section_btn.toggled.connect(set_section)
+	bar.add_child(section_btn)
 	pane.visual.add_child(bar)
 	view3d = View3D.new(LATHE_SCENE)
 	view3d.name = "Torno3D"
@@ -255,9 +266,12 @@ func _build_manual_card() -> void:
 		b.add_child(jrow)
 	# Herramienta, material y taladrina
 	var tools: Array = []
-	for id in LatheTools.ids():
+	for id in LatheTools.ids() + LatheTools.inner_ids():
 		var t := LatheTools.tool(id)
-		tools.append([id, "%s · %s · rε %s" % [str(t["insert"]), str(t["shape_name"]), Fmt.num(t["re_mm"], 1)]])
+		if t.get("drill", false):
+			tools.append([id, "Broca Ø%s de HSS (en el eje: X0)" % Fmt.num(t["d_mm"], 0)])
+		else:
+			tools.append([id, "%s%s · %s · rε %s" % ["Interior · " if t.get("inner", false) else "", str(t["insert"]), str(t["shape_name"]), Fmt.num(t["re_mm"], 1)]])
 	b.add_child(Style.label("Herramienta (portaherramientas y plaquita)", "TallerTenue", true))
 	tool_opt = Style.options(tools, func(id: String) -> void: state.set_manual_tool(id))
 	b.add_child(tool_opt)
@@ -322,7 +336,7 @@ func _build_alarm_card() -> void:
 
 
 func _build_program_card() -> void:
-	program_card = Card.new("Programa · Fagor 8055 T", "editable")
+	program_card = Card.new("Programa", "editable")
 	editor = TextEdit.new()
 	editor.name = "Editor"
 	editor.custom_minimum_size = Vector2(200, 280)
@@ -335,7 +349,7 @@ func _build_program_card() -> void:
 	hl.symbol_color = Style.c("dim")
 	hl.function_color = Style.c("text")
 	hl.member_variable_color = Style.c("text")
-	hl.add_color_region(";", "", Style.c("dimmer"), true)
+	highlighter = hl
 	editor.syntax_highlighter = hl
 	editor.text_changed.connect(_on_text_changed)
 	program_card.body.add_child(editor)
@@ -640,6 +654,10 @@ func _configure_3d() -> void:
 	lathe3d.call("set_overlay", overlay)
 	lathe3d.call("set_thread_pitch", _thread_pitch())
 	_tool_key = ""
+	if _section_piece != state.piece:
+		_section_piece = state.piece
+		section_btn.set_pressed_no_signal(state.drawing.has("bore"))  # con agujero en el plano, el corte viene puesto
+	lathe3d.call("set_section", section_btn.button_pressed)
 
 
 ## Paso de la hélice del programa para la escena 3D: el del primer tramo de roscado del IR, con el signo del sentido
@@ -665,6 +683,12 @@ func set_view(id: String) -> void:
 	Style.pick_chip(view_chips, id)
 	if lathe3d != null:
 		lathe3d.call("set_view", id, false)
+
+
+func set_section(on: bool) -> void:
+	section_btn.set_pressed_no_signal(on)
+	if lathe3d != null:
+		lathe3d.call("set_section", on)
 
 
 func set_overlay(id: String) -> void:
@@ -735,7 +759,11 @@ func _update_readouts(rd: Dictionary) -> void:
 	reads["n"].text = ("N%d · línea %d" % [n, int(rd["line"])] if n >= 0 else "—") + (" · " + motion if motion != "" else "")
 	reads["pos"].text = "X%s Z%s" % [Fmt.num(rd["x_diam"], 3), Fmt.num(rd["z"], 3)]
 	# la plaquita y su radio (el portaherramientas, en la vista 2D)
-	reads["tool"].text = "%s · rε %s" % [str(rd["tool_id"]).get_slice("/", 1), Fmt.num(rd["re_mm"], 1)]
+	var mounted := state.lathe.tool()
+	if mounted.get("drill", false):
+		reads["tool"].text = "broca Ø%s de HSS" % Fmt.num(mounted["d_mm"], 0)
+	else:
+		reads["tool"].text = "%s · rε %s" % [str(rd["tool_id"]).get_slice("/", 1), Fmt.num(rd["re_mm"], 1)]
 	# roscado: paso, pasada n de N y profundidad (lo publica el torno con cada tramo sincronizado)
 	var th: Variant = rd.get("thread", null)
 	if th is Dictionary:
@@ -883,6 +911,7 @@ func refresh() -> void:
 	Style.pick_option(work_opt, state.manual_work)
 	coolant_check.set_pressed_no_signal(state.coolant)
 	# Programa
+	_show_dialect(Programs.dialect(state.program_id))
 	editor.editable = cnc and not state.playing
 	if editor.text != state.program_text and _edit_left <= 0.0 and _job < 0:
 		editor.text = state.program_text
@@ -897,6 +926,19 @@ func refresh() -> void:
 	_fill_messages()
 	_fill_alarms()
 	_fill_report()
+
+
+## Comentarios del lenguaje del programa (Fagor, detrás de «;»; Fanuc, entre paréntesis) y su nombre en la tarjeta.
+func _show_dialect(dialect: String) -> void:
+	if dialect == _dialect:
+		return
+	_dialect = dialect
+	highlighter.clear_color_regions()
+	if dialect == "fanucT":
+		highlighter.add_color_region("(", ")", Style.c("dimmer"), false)
+	else:
+		highlighter.add_color_region(";", "", Style.c("dimmer"), true)
+	program_card.set_hint("Fanuc T · editable" if dialect == "fanucT" else "Fagor 8055 T · editable")
 
 
 func _mark_error_lines() -> void:
@@ -999,8 +1041,8 @@ func _build_report_table() -> void:
 		ra_grid.add_child(Style.label(Fmt.unit(z.get("required"), 1, "µm"), "TallerTenue"))
 		ra_grid.add_child(Style.label("sí" if ok else "no", "TallerBien" if ok else "TallerMal"))
 	report_notes.add_child(Style.label("Diámetros con un palpador de 1 mm sobre las crestas; Ra por la regla del 16 % (ISO 4288); la nota pondera los diámetros ×2 (elección de diseño, no física).", "TallerNota", true))
-	report_notes.add_child(Style.label("Sin G41/G42 la punta teórica recorre el contorno y los chaflanes, conos y radios salen desplazados rε; con G42 (piezas A y B con G42) el control compensa el radio y salen a cota.", "TallerNota", true))
+	report_notes.add_child(Style.label("Sin G41/G42 la punta teórica recorre el contorno y los chaflanes, conos y radios salen desplazados rε; con G42 por fuera o G41 por dentro el control compensa el radio y salen a cota.", "TallerNota", true))
 	if r.get("thread") != null:
-		report_notes.add_child(Style.label("Rosca medida en la sección axial del perfil: Ø exterior sobre las crestas, Ø de fondo en los surcos completos, paso por ajuste de sus centros y Ø medio donde el surco mide medio paso (ISO 965-1, 6g). El modelo es axisimétrico: el perfil es la sección axial y la hélice existe en el tiempo (cada pasada espera al mismo ángulo del cabezal); la escena 3D la dibuja retorciendo los anillos.", "TallerNota", true))
+		report_notes.add_child(Style.label("Rosca medida en la sección axial del perfil: Ø exterior sobre las crestas, Ø de fondo en los surcos completos, paso por ajuste de sus centros y Ø medio donde el surco mide medio paso (ISO 965-1: 6g por fuera, 6H por dentro). El modelo es axisimétrico: el perfil es la sección axial y la hélice existe en el tiempo (cada pasada espera al mismo ángulo del cabezal); la escena 3D la dibuja retorciendo los anillos.", "TallerNota", true))
 	for w in state.warnings():
 		report_notes.add_child(Style.label("Aviso del intérprete · " + str(w["message"]), "TallerAviso", true))

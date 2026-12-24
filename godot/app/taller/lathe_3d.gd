@@ -14,7 +14,7 @@
 ##   set_overlay(name)         "acabado" | "desviacion"
 ##   set_view(name)            "frontal" | "superior" | "detalle" | "general"
 ## Además: set_work_material(kind), set_plan(banda), set_coolant(on), set_chuck_grip(mm), set_feed(f_mm),
-## set_nose_radius(mm), set_tool_shape(herramienta de lathe_tools.gd), set_thread_pitch(mm con signo) y
+## set_nose_radius(mm), set_tool_shape(herramienta de lathe_tools.gd), set_thread_pitch(mm con signo), set_section(on) y
 ## configure_lod(lados, anillos).
 extends Node3D
 
@@ -87,6 +87,8 @@ func _ready() -> void:
 	workpiece.configure_lod(lod_sides, lod_max_rings)
 	workpiece.scale = Vector3(0.001, 0.001, 0.001)  # la malla va en mm
 	machine.spindle.add_child(workpiece)
+	workpiece.section_root.scale = Vector3(0.001, 0.001, 0.001)
+	$Machine.add_child(workpiece.section_root)
 	chips = ChipView.new()
 	add_child(chips)
 	chips.set_floor(Machine.TRAY_Y)
@@ -166,11 +168,13 @@ func set_overlay(overlay_name: String) -> void:
 		push_warning("Capa desconocida: %s" % overlay_name)
 		return
 	overlay = overlay_name
-	workpiece.finish.set_shader_parameter("overlay", OVERLAYS[overlay_name])
+	workpiece.set_finish_params({ "overlay": OVERLAYS[overlay_name] })
 
 
 func set_view(view_name: String, instant := false) -> void:
 	_rig.set("focus_point", _rig.transform.affine_inverse() * tool_tip_local())  # el detalle arranca ya en la punta
+	if view_name == "detalle" and machine.slide != Vector3.ZERO:
+		view_name = "detalle_interior"
 	_rig.call("set_view", view_name, instant)
 
 
@@ -199,23 +203,32 @@ func set_chuck_grip(mm: float) -> void:
 
 ## Paso real de las marcas de avance (mm/vuelta); 0: se deduce de Ra en el shader.
 func set_feed(f_mm: float) -> void:
-	workpiece.finish.set_shader_parameter("feed_override_mm", maxf(f_mm, 0.0))
+	workpiece.set_finish_params({ "feed_override_mm": maxf(f_mm, 0.0) })
 
 
 ## Radio de punta de la plaquita (mm): forma de las crestas en el shader.
 func set_nose_radius(r_mm: float) -> void:
-	workpiece.finish.set_shader_parameter("nose_radius_mm", maxf(r_mm, 0.05))
+	workpiece.set_finish_params({ "nose_radius_mm": maxf(r_mm, 0.05) })
 
 
 ## Paso de la rosca de la pieza (mm, con el signo del sentido de giro; 0: sin rosca): los anillos roscados del perfil
 ## se dibujan como una hélice (acabado.gdshader).
 func set_thread_pitch(p_mm: float) -> void:
-	workpiece.finish.set_shader_parameter("thread_pitch_mm", p_mm)
+	workpiece.set_finish_params({ "thread_pitch_mm": p_mm })
+
+
+## Corte en cuarto de la pieza, para ver el agujero y la barra por dentro.
+func set_section(on: bool) -> void:
+	workpiece.set_section(on)
 
 
 ## Plaquita de la herramienta montada (diccionario de lathe_tools.gd): su contorno, con la V de la de roscar.
 func set_tool_shape(t: Dictionary) -> void:
+	var was_inner := machine.slide != Vector3.ZERO
 	machine.set_insert(t)
+	_place_tool()
+	if was_inner != (machine.slide != Vector3.ZERO) and str(_rig.get("view_name")).begins_with("detalle"):
+		set_view("detalle")
 
 
 func configure_lod(sides: int, max_rings: int) -> void:
@@ -273,6 +286,7 @@ func _apply_profile(prof: Dictionary) -> void:
 		_z0 = z0
 		_x0 = Machine.JAW_FRONT_X - (z0 + grip_mm) * 0.001
 		workpiece.position = Vector3(_x0 - Machine.CHUCK_FACE_X, 0.0, 0.0)
+		workpiece.section_root.position = Vector3(_x0, Machine.AXIS_Y, 0.0)
 		var rr: PackedFloat64Array = prof.get("r", PackedFloat64Array())
 		var dz := float(prof.get("dz", 0.02))
 		if rr.size() > 0:
@@ -299,8 +313,8 @@ func _spin(delta: float) -> void:
 func _place_tool() -> void:
 	if machine == null:
 		return
-	var tx := _x0 + tool_z * 0.001
-	var tz := tool_r * 0.001
+	var tx := _x0 + tool_z * 0.001 + machine.slide.x
+	var tz := tool_r * 0.001 + machine.slide.z
 	machine.carriage.position = Vector3(tx, 0.0, 0.0)
 	machine.cross_slide.position = Vector3(0.0, 0.0, tz)
 	# Volantes: el del carro gira con el avance (piñón de la cremallera, 1 vuelta ≈ 110 mm) y el del transversal

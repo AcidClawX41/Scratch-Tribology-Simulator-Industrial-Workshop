@@ -70,6 +70,8 @@ const FUNDAMENTOS := [
 	["Rugosidad", "la punta de radio rε deja una cresta cada avance f: Rt ≈ f²/(8·rε) y Ra ≈ f²/(32·rε). El torno la mide sobre el perfil simulado, como un rugosímetro (ISO 4287 e ISO 4288)."],
 	["Tolerancias", "ISO 286 fija los diámetros ajustados (h9, h8, js9) e ISO 2768-m el resto. El programa apunta al centro de cada tolerancia y el informe mide cada cota como un inspector: palpador sobre las crestas y regla del 16 % para Ra."],
 	["Radio de la punta", "sin compensación, la punta teórica recorre el contorno y los chaflanes, conos y radios salen desplazados rε; con G41/G42 el control (como el Fagor 8055 T) desplaza la trayectoria con el radio R y el código de forma F del corrector y salen a cota (piezas A y B con G42)."],
+	["Interior", "primero la broca abre el agujero en el eje y después la barra de mandrinar lo lleva a cota. La barra tiene que caber (diámetro mínimo) y el programa va al revés que por fuera: las pasadas crecen, la demasía se resta y la compensación es G41. Una barra larga y fina flecta y vibra: aquí eso no se calcula."],
+	["Fagor y Fanuc", "el mismo torno habla dos idiomas: en Fanuc T (sistema A) U y W son incrementales, G71 y G70 desbastan y acaban, G76 rosca, el avance por vuelta es G99 y una cota sin punto decimal son milésimas. G71 y G92 significan otra cosa en cada control."],
 	["Roscado", "rosca métrica ISO: H = 0,866·P y profundidad h3 = 0,6134·P (ISO 68-1). G86 da las pasadas B·√n con un incremento mínimo E y la última de acabado; cada pasada espera a la misma posición del cabezal para cortar la misma hélice (Fagor 8055 T)."],
 	["Disco de radial", "el borde va a v = π·D·n/60 000 (m/s) y nunca debe pasar de las rpm marcadas en el disco (EN 12413): por encima, un disco puede reventar."],
 	["Corte abrasivo", "cada grano araña como una punta (arado, cuña o corte, Hokkirigawa y Kato); la energía específica, unos 25 J/mm³ en acero, decide la potencia, el calor, la rebaba y lo limpio del corte (Awan et al. 2022; Rowe et al. 2003)."],
@@ -81,11 +83,11 @@ const FUNDAMENTOS_NOTE := "Modelos orientativos con fuentes; lo que no tiene med
 var machine := "torno"
 
 # ── Torno ──
-var lathe_mode := "cnc"  # «cnc» (Fagor 8055 TC) o «manual» (torno paralelo)
+var lathe_mode := "cnc"  # «cnc» (Fagor 8055 TC o Fanuc T, según el programa) o «manual» (torno paralelo)
 var program_id := "pieza_a"
 var program_text: String = Programs.EXAMPLE_PROGRAMS["pieza_a"]["text"]
 var interp: Dictionary = {}  # interpret_program: { moves, errors, warnings, summary }
-var piece := "A"  # bruto y plano: «A», «B» o «C»
+var piece := "A"  # bruto y plano: «A», «B», «C» o «D»
 var playing := false
 var speed := 1.0
 var status := ""  # última noticia del torno, en español («» si no hay)
@@ -374,6 +376,8 @@ func _new_lathe() -> void:
 	# Bruto nuevo: para quien ya pintaba la pieza anterior (con la misma rejilla), han cambiado todos los anillos
 	_view_dirty = Vector2i(0, n - 1)
 	band = Drawing.tolerance_band(drawing, _profile["z0"], _profile["dz"], n)
+	if drawing.has("bore"):
+		band["bore"] = Drawing.bore_band(drawing, _profile["z0"], _profile["dz"], n)
 	lathe_serial += 1
 
 
@@ -475,9 +479,12 @@ func lathe_readings() -> Dictionary:
 func _ra_behind_tip() -> Variant:
 	if _profile.is_empty():
 		return null
-	var rr: PackedFloat64Array = _profile["r"]
-	var ra: PackedFloat32Array = _profile["ring_ra"]
-	var ps: PackedByteArray = _profile["ring_pass"]
+	var inner: bool = lathe.tool().get("inner", false)
+	if inner and not _profile.has("ri"):
+		return null
+	var rr: PackedFloat64Array = _profile["ri" if inner else "r"]  # por dentro, la pared del agujero
+	var ra: PackedFloat32Array = _profile["ri_ra" if inner else "ring_ra"]
+	var ps: PackedByteArray = _profile["ri_pass" if inner else "ring_pass"]
 	var z := float((_st["tip"] as Dictionary)["z"]) + float(_st.get("nose_center", { "dz": _st["re_mm"] })["dz"]) + 0.5
 	var i := roundi((z - float(_profile["z0"])) / float(_profile["dz"]))
 	# (un anillo roscado no es una superficie de rugosímetro: su perfil es el diente de la rosca)

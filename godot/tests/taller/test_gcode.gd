@@ -648,10 +648,8 @@ func test_dialectos_fagor_y_contraste_fanuc() -> void:
 	assert_true(str(fanuc["G20"]["meaning"]).contains("pulgadas") and str(fanuc["G21"]["meaning"]).contains("milímetros"))
 	assert_true(str(fanuc["G50"]["meaning"]).contains("tope"), "en Fanuc G50 limita las rpm")
 	assert_true(str(fagor["G92"]["meaning"]).contains("velocidad"), "en el Fagor el tope es G92 S")
-	assert_false(Dialects.DIALECTS["fanucT"]["executable"])
-	var res := _run("N10 G71 G00 X10\nN20 M30\n", { "dialect": "fanucT" })
-	assert_eq(_codes(res["errors"]), ["dialect_not_executable"])
-	assert_eq(res["moves"], [])
+	assert_true(Dialects.DIALECTS["fanucT"]["executable"], "lo ejecuta gcode_fanuc.gd (test_gcode_fanuc.gd)")
+	assert_eq(_codes(_run("N10 M30\n", { "dialect": "heidenhain" })["errors"]), ["dialect"])
 	# todos los códigos del MVP tienen su página del manual
 	for code in fagor:
 		if fagor[code]["mvp"]:

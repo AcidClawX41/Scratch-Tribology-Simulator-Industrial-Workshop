@@ -607,7 +607,6 @@ func test_g86_acabado_salida_y_errores() -> void:
 		["N40 G86 X20 Z5 Q20 R-20 I0 B0.3 C2\n", "cycle_param"],
 		["N40 G86 X20 Z5 Q20 R-20 I1 B0 C2\n", "cycle_param"],
 		["N40 G86 X20 Z5 Q20 R-20 I1 B0.3 C0\n", "cycle_param"],
-		["N40 G86 X20 Z5 Q20 R-20 I-1 B0.3 C2\n", "unsupported"],
 		["N40 G86 X20 Z5 Q20 R-20 K-10 I1 B0.3 C2 W30\n", "unsupported"],
 		["N40 G86 X20 Z5 Q20 R-20 I1 B0.3 C2 A-30\n", "unsupported"],
 		["N40 G86 X20 Z-20 Q20 R5 I1 B0.3 C2\n", "unsupported"],

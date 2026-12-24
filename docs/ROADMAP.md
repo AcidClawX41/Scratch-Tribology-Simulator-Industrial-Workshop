@@ -90,9 +90,9 @@ agentes (como mucho 2 a la vez):
 - [ ] **Laboratorio con paridad total con la 1.x**, comprobada pantalla a pantalla: modo dual, comparativa, logros,
   cuaderno y fundamentos. Además, hápticos en móvil y precarga de las losas del banco (hoy, al cambiar de material se
   ve la anterior unos 170 ms).
-- [ ] **Taller, fase 2 del control Fagor:** compensación del radio de la punta G41/G42 (hoy los chaflanes, conos y
-  radios salen con el error de la punta, y así se enseña), roscado, más ciclos y subrutinas. Después, el dialecto
-  Fanuc. Probarlo con los programas reales de la FP.
+- [x] **Taller, fase 2 del control:** compensación del radio de la punta G41/G42, roscado, más ciclos, subrutinas,
+  trabajo de interior y dialecto Fanuc T.
+- [ ] Probar el torno con los programas reales de la FP.
 - [ ] **Fresadora y taladro** en la interfaz: el modelo de corte ya calcula fresado y taladrado.
 - [ ] **Radial:**
   - ancho de corte del disco de láminas (falta un dato verificado);

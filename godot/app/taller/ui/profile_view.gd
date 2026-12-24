@@ -137,9 +137,12 @@ func _draw() -> void:
 func _draw_profile(z_right: float) -> void:
 	var rr: PackedFloat64Array = prof.get("r", PackedFloat64Array())
 	var ps: PackedByteArray = prof.get("ring_pass", PackedByteArray())
+	var ri: PackedFloat64Array = prof.get("ri", PackedFloat64Array())
+	var ri_ps: PackedByteArray = prof.get("ri_pass", PackedByteArray())
 	var n := rr.size()
 	if n == 0:
 		return
+	var hole := ri.size() == n
 	var z0 := float(prof["z0"])
 	var dz := float(prof["dz"])
 	var x_a := floori(_zx(maxf(_z_left, z0)))
@@ -147,6 +150,8 @@ func _draw_profile(z_right: float) -> void:
 	var poly := PackedVector2Array()
 	var tops := PackedFloat32Array()
 	var kinds := PackedByteArray()
+	var bots := PackedFloat32Array()  # radio del agujero en la columna (0: maciza)
+	var bot_kinds := PackedByteArray()
 	var xs := PackedFloat32Array()
 	var any := false
 	for px in range(x_a, x_b + 1):
@@ -160,13 +165,26 @@ func _draw_profile(z_right: float) -> void:
 			if rr[i] > top:
 				top = rr[i]
 				kind = ps[i] if i < ps.size() else 0
+		var bot := 0.0
+		var bot_kind := 0
+		if hole and top > 0.0:
+			bot = INF
+			for i in range(i0, i1 + 1):
+				if rr[i] > ri[i] and ri[i] < bot:
+					bot = ri[i]
+					bot_kind = ri_ps[i]
+			if bot >= top:
+				top = 0.0
+				bot = 0.0
+		bots.append(bot)
+		bot_kinds.append(bot_kind)
 		xs.append(float(px))
 		tops.append(top)
 		kinds.append(kind)
 		any = any or top > 0.0
 	if not any:
 		return
-	# Relleno: columnas con material, cerradas sobre el eje (tramos separados si hay huecos). Solo se añaden
+	# Relleno: columnas con material, cerradas sobre el eje o sobre la pared del agujero (tramos separados si hay huecos). Solo se añaden
 	# vértices en los escalones: un polígono rectilíneo sin puntos repetidos, que siempre se triangula.
 	var metal := Color(Style.c("dim"), 0.55)
 	var k := 0
@@ -175,7 +193,8 @@ func _draw_profile(z_right: float) -> void:
 			k += 1
 			continue
 		poly.clear()
-		poly.append(Vector2(xs[k], _axis_y))
+		var k0 := k
+		poly.append(Vector2(xs[k], _ry(bots[k])))
 		var y := _ry(tops[k])
 		poly.append(Vector2(xs[k], y))
 		k += 1
@@ -188,7 +207,14 @@ func _draw_profile(z_right: float) -> void:
 			k += 1
 		var x_end := xs[k - 1] + 1.0
 		poly.append(Vector2(x_end, y))
-		poly.append(Vector2(x_end, _axis_y))
+		var yb := _ry(bots[k - 1])
+		poly.append(Vector2(x_end, yb))
+		for q in range(k - 2, k0 - 1, -1):  # la pared del agujero, de vuelta
+			var y3 := _ry(bots[q])
+			if y3 != yb:
+				poly.append(Vector2(xs[q + 1], yb))
+				poly.append(Vector2(xs[q + 1], y3))
+				yb = y3
 		if poly.size() >= 4 and Geometry2D.triangulate_polygon(poly).size() > 0:
 			draw_colored_polygon(poly, metal)
 	# Borde con el color de la pasada: bruto, desbaste, acabado (pulido: el de acabado) y roscado
@@ -199,6 +225,11 @@ func _draw_profile(z_right: float) -> void:
 		var c: Color = cols[clampi(kinds[j], 0, 4)]
 		draw_line(Vector2(xs[j - 1] + 1.0, _ry(tops[j - 1])), Vector2(xs[j], _ry(tops[j])), c, 1.5)
 		draw_line(Vector2(xs[j], _ry(tops[j])), Vector2(xs[j] + 1.0, _ry(tops[j])), c, 1.5)
+		if tops[j] > 0.0 and (bots[j] > 0.0 or bots[j - 1] > 0.0):
+			var cb: Color = cols[clampi(bot_kinds[j], 0, 4)]
+			if tops[j - 1] > 0.0:
+				draw_line(Vector2(xs[j - 1] + 1.0, _ry(bots[j - 1])), Vector2(xs[j], _ry(bots[j])), cb, 1.5)
+			draw_line(Vector2(xs[j], _ry(bots[j])), Vector2(xs[j] + 1.0, _ry(bots[j])), cb, 1.5)
 
 
 ## El contorno del plano: tramos rectos y arcos (radios con segment_radius del plano), con los escalones.
@@ -216,6 +247,12 @@ func _draw_contour() -> void:
 			var z := zh + (zl - zh) * float(k) / float(steps)
 			pts.append(_pt(z, Drawing.segment_radius(seg, z)))
 	draw_polyline(pts, Style.c("ice"), 1.0, true)
+	var bore := PackedVector2Array()
+	for seg in drawing.get("bore", []):
+		for z in [float(seg["z_hi"]), float(seg["z_lo"])]:
+			bore.append(_pt(z, Drawing.segment_radius(seg, z)))
+	if bore.size() > 1:
+		draw_polyline(bore, Style.c("ice"), 1.0, true)
 
 
 ## Tramos compensados (punta teórica en dorado y centro de la punta, punta + v, a trazos) y de roscado (rosa).
@@ -264,6 +301,7 @@ func _draw_tool() -> void:
 		return
 	var holder: PackedFloat64Array = tool.get("holder_poly", PackedFloat64Array())
 	var insert: PackedFloat64Array = tool.get("insert_poly", PackedFloat64Array())
+	var drill: bool = tool.get("drill", false)
 	var r0 := tip.x
 	var z0 := tip.y
 	var hp := PackedVector2Array()
@@ -280,6 +318,9 @@ func _draw_tool() -> void:
 			draw_colored_polygon(ip, Color(Style.c("gold"), 0.85))
 		ip.append(ip[0])
 		draw_polyline(ip, Style.c("gold"), 1.0, true)
+	if drill:
+		draw_circle(_pt(z0, r0), 2.0, Style.c("rose"))
+		return
 	var re := float(tool.get("re_mm", 0.8))
 	var c: Array = tool.get("center", [re, re])  # centro de la punta: (rε, rε), o (0, rε) en la de roscar
 	draw_arc(_pt(z0 + float(c[0]), r0 + float(c[1])), re * _s, 0.0, TAU, 24, Style.c("rose"), 1.0, true)
@@ -303,7 +344,14 @@ func _draw_dimensions(font: Font) -> void:
 		if not m.is_empty():
 			col = Style.c("mint") if bool(m.get("ok", false)) else Style.c("coral")
 			extra = " · " + Fmt.num(m.get("measured"), 3 if kind in ["diameter", "cone"] else 2)
-		if kind == "diameter" or kind == "cone":
+		var inner: bool = f.get("inner", false)
+		if inner and kind == "diameter":
+			# por dentro, sobre el eje y debajo de la pared del agujero
+			var zi := (float(f["z_from"]) + float(f["z_to"])) / 2.0
+			var pi := _pt(zi, Drawing.bore_radius(drawing, zi))
+			draw_line(Vector2(pi.x, pi.y + 2.0), Vector2(pi.x, _axis_y - 18.0), Color(col, 0.45), 1.0)
+			_centered(font, Vector2(pi.x, _axis_y - 6.0), str(f["label"]).trim_prefix("Agujero ") + extra, 11, col)
+		elif kind == "diameter" or kind == "cone":
 			# en una franja fija sobre el bruto, en dos filas alternas (los rótulos vecinos no se pisan), con una
 			# línea de referencia hasta el contorno
 			var zm := (float(f["z_from"]) + float(f["z_to"])) / 2.0
@@ -320,7 +368,7 @@ func _draw_dimensions(font: Font) -> void:
 			var xb := _zx(z)
 			var c2 := Color(col, 0.8)
 			draw_line(Vector2(xa, _axis_y + 2.0), Vector2(xa, y + 3.0), Style.c("line2"), 1.0)
-			draw_line(Vector2(xb, _ry(Drawing.nominal_radius(drawing, z + 0.01))), Vector2(xb, y + 3.0), Style.c("line2"), 1.0)
+			draw_line(Vector2(xb, _ry(Drawing.bore_radius(drawing, z + 0.01) if inner else Drawing.nominal_radius(drawing, z + 0.01))), Vector2(xb, y + 3.0), Style.c("line2"), 1.0)
 			draw_line(Vector2(xa, y), Vector2(xb, y), c2, 1.0)
 			_arrow(Vector2(xa, y), 1.0, c2)
 			_arrow(Vector2(xb, y), -1.0, c2)

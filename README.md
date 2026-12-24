@@ -116,7 +116,8 @@ window shatters it (the emergency-hammer trick) · a viper fang on copper only l
 
 - **Lathe, manual and CNC.**
   - The CNC is compatible with the Fagor 8055 T control: tool radius compensation G41/G42, threading G33/G86 and
-    subroutines.
+    subroutines. It also runs programs in the Fanuc T dialect (system A).
+  - It works inside the part too: drilling, boring and internal threading, with a cutaway view of the hole.
   - The 3D lathe cuts the part revolution by revolution, with real feed marks and the roughness measured on the
     simulated crests. Coolant, chips and machine sound come with it.
   - Cutting forces follow Kienzle's model, with published cases reproduced. Each part is inspected against an
@@ -178,7 +179,7 @@ en Fabricación Mecánica* course inspired the workshop. It is built to be used 
   or a game rule says so. Students learn to read a result critically, not just to accept it.
 - **Mechanical manufacturing courses** (*Mecanizado*, *Programación de la Producción en Fabricación Mecánica*,
   *Diseño en Fabricación Mecánica*):
-  - programming a CNC lathe in the Fagor 8055 T dialect, with errors reported by block number, roughing cycles,
+  - programming a CNC lathe in the Fagor 8055 T and Fanuc T dialects, with errors reported by block number, roughing cycles,
     tool radius compensation, threading and subroutines;
   - cutting data (*v<sub>c</sub>*, *n*, *f*, *a<sub>p</sub>*), Kienzle forces, cutting power and the roughness left by
     the feed;

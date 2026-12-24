@@ -8,6 +8,7 @@
 ##   npm run godot:capture -- res://app/taller/ui/demo_taller.tscn --frames=480 --out=<carpeta> -- --log=<ruta.json>
 ## Teléfono:  … -- --ancho=390 --alto=844 (la sección va en un SubViewport de ese tamaño, centrado, con el guion al
 ##            lado: Movie Maker graba siempre al tamaño del proyecto, 1240 × 880; lo mismo hace la demo del laboratorio).
+## Un momento de un programa: … -- --parte=programa --programa=pieza_d --en=90 --vista=detalle
 ## Una parte: … -- --parte=torno|radial|afiladora|calculadoras, o --parte=manual (el torno paralelo cilindrando con
 ##            el avance automático; no va en la demo completa)
 ## El tiempo es la suma de los delta (Movie Maker los da fijos). Al salir escribe en la consola el coste por
@@ -40,6 +41,10 @@ var _frames: Array = []
 var _proc_us: Array[int] = []
 var _wall_us: Array[int] = []
 var _last_us := 0
+var program := "pieza_d"  # --parte=programa: programa de ejemplo, segundo simulado en el que se para y vista
+var at_s := 60.0
+var view := "detalle"
+var overlay := ""
 var _queue: Array = []  # partes que quedan
 var _report_at := -1.0
 
@@ -48,6 +53,14 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--parte="):
 			part = a.substr(8)
+		elif a.begins_with("--programa="):
+			program = a.substr(11)
+		elif a.begins_with("--en="):
+			at_s = a.substr(5).to_float()
+		elif a.begins_with("--capa="):
+			overlay = a.substr(7)
+		elif a.begins_with("--vista="):
+			view = a.substr(8)
 		elif a.begins_with("--log="):
 			log_path = a.substr(6)
 		elif a.begins_with("--ancho="):
@@ -103,7 +116,7 @@ func _start(p: String) -> void:
 	part = p
 	_step = 0
 	_t = 0.0
-	section.call("select_machine", "torno" if p == "manual" else p)
+	section.call("select_machine", "torno" if p in ["manual", "programa"] else p)
 	if caption != null:
 		caption.text = CAPTIONS.get(p, "")
 
@@ -121,6 +134,8 @@ func _process(delta: float) -> void:
 			_torno()
 		"manual":
 			_manual()
+		"programa":
+			_program()
 		"radial":
 			_radial()
 		"afiladora":
@@ -202,6 +217,23 @@ func _manual() -> void:
 			if _t >= 2.5:
 				state.manual_feed_stop()
 				_next_part()
+
+
+## Solo con --parte=programa: un programa de ejemplo (--programa=) parado en el segundo simulado --en= y con la vista
+## --vista=, para mirar un momento concreto.
+func _program() -> void:
+	if _step > 0:
+		return
+	_step = 1
+	state.set_program(program)
+	(section.call("page", "torno") as Control).call("set_view", view)
+	if overlay != "":
+		(section.call("page", "torno") as Control).call("set_overlay", overlay)
+	state.set_speed(20.0)
+	state.play()
+	while state.playing and float(state.lathe_state()["t_s"]) < at_s:
+		state.advance(0.05)
+	state.pause()
 
 
 func _radial() -> void:

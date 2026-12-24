@@ -31,6 +31,9 @@ uniform float nose_radius_mm = 0.8;  // rε de la plaquita
 uniform float feed_override_mm = 0.0;  // paso de las marcas (mm/vuelta) si se conoce; 0: sale de Ra
 uniform int overlay = 0;  // 0 acabado · 1 desviación
 uniform float thread_pitch_mm = 0.0;  // paso de la hélice con signo (0: la rosca se ve como anillos)
+uniform bool inner_side = false;  // pared del agujero: normales hacia el eje y desviación con el signo cambiado
+uniform vec2 mouth = vec2(-1.0, 1.0e6);  // boca del agujero: radio y z (mm). Sin agujero, radio negativo
+uniform bool section = false;  // corte en cuarto: se quita el cuadrante de arriba y de delante
 uniform vec3 color_ok : source_color = vec3(0.30, 0.80, 0.46);
 uniform vec3 color_excess : source_color = vec3(0.98, 0.67, 0.16);
 uniform vec3 color_past : source_color = vec3(0.93, 0.22, 0.22);
@@ -38,6 +41,7 @@ uniform vec3 color_noplan : source_color = vec3(0.42, 0.42, 0.46);
 
 varying vec4 ring;  // CUSTOM0: Ra, pasada, desviación, semiancho de tolerancia
 varying vec3 lpos;  // posición local (mm): x a lo largo del eje de la pieza
+varying vec2 wrel;  // (y, z) respecto al eje, sin girar con la pieza
 varying vec3 axis_view;  // eje de la pieza en el espacio de vista
 
 void vertex() {
@@ -47,6 +51,10 @@ void vertex() {
 		VERTEX.x += w_thread * thread_pitch_mm * atan(VERTEX.z, VERTEX.y) / 6.283185307179586;
 	}
 	lpos = VERTEX;
+	if (inner_side) {
+		NORMAL = -NORMAL;
+	}
+	wrel = (mat3(MODEL_MATRIX) * VERTEX).yz;
 	axis_view = normalize((MODELVIEW_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
 }
 
@@ -87,6 +95,16 @@ float ra_roughness(float ra) {
 }
 
 void fragment() {
+	if (section && wrel.x > 0.0 && wrel.y > 0.0) {
+		discard;
+	}
+	if (inner_side) {
+		if (lpos.x > mouth.y + 0.001) {
+			discard;  // delante de la cara ya no hay pared
+		}
+	} else if (length(lpos.yz) < mouth.x) {
+		discard;  // la boca del agujero en la cara
+	}
 	float ra = max(ring.x, 0.02);
 	float pass_f = ring.y;
 	float w_raw = 1.0 - smoothstep(0.3, 0.7, pass_f);
@@ -146,7 +164,7 @@ void fragment() {
 
 	vec3 emission = vec3(0.0);
 	if (overlay == 1) {
-		float dev = ring.z;
+		float dev = inner_side ? -ring.z : ring.z;
 		float tol = ring.w;
 		vec3 c = color_noplan;
 		if (tol >= 0.0) {

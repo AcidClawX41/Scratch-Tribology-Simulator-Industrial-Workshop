@@ -15,6 +15,7 @@ const Chuck = preload("res://app/taller/lathe3d/chuck.gd")
 const AXIS_Y := 1.10  ## altura del eje del cabezal sobre el suelo (m)
 const BED_TOP := 0.92  ## cara superior de las guías del carro
 const CHUCK_FACE_X := -0.165  ## cara delantera del cuerpo del plato
+const InnerTool = preload("res://app/taller/lathe3d/inner_tool.gd")
 const JAW_FRONT_X := -0.135  ## cara delantera de las garras (el escalón que aprieta sobresale 30 mm)
 const HEAD_FACE_X := -0.29  ## cara derecha del cabezal
 const TRAY_Y := 0.525  ## fondo de la bandeja de virutas
@@ -29,6 +30,10 @@ var chuck: Chuck
 var carriage: Node3D
 var cross_slide: Node3D
 var tool: Node3D
+var slide := Vector3.ZERO  ## lo que se aparta la torreta de la punta con una herramienta de interior (m)
+var _outer_holder: Node3D  # portaherramientas de cilindrar
+var _inner_holder: Node3D  # barra o broca montada
+var _inner_id := ""
 var nozzle: Node3D
 var lamp: SpotLight3D
 var wheel_carriage: Node3D
@@ -291,13 +296,17 @@ func _carriage() -> void:
 	tool.name = "Tool"
 	tool.position = Vector3(0.0, AXIS_Y, 0.0)
 	cross_slide.add_child(tool)
-	_box(tool, Vector3(0.001, -0.025, 0.02), Vector3(0.021, -0.005, 0.130), "oxide", 0.001)
-	_box(tool, Vector3(0.0, -0.025, 0.003), Vector3(0.021, -0.0049, 0.022), "oxide", 0.0008)
+	_outer_holder = Node3D.new()
+	tool.add_child(_outer_holder)
+	_inner_holder = Node3D.new()
+	tool.add_child(_inner_holder)
+	_box(_outer_holder, Vector3(0.001, -0.025, 0.02), Vector3(0.021, -0.005, 0.130), "oxide", 0.001)
+	_box(_outer_holder, Vector3(0.0, -0.025, 0.003), Vector3(0.021, -0.0049, 0.022), "oxide", 0.0008)
 	var poly := insert_polygon()
 	_insert_mi = _mi(tool, Shapes.prism(poly, 0.00476), "insert", Vector3(0.0, -0.00476, 0.0))
 	_insert_top_mi = _mi(tool, Shapes.prism(_inner(poly), 0.00012), "insert_top", Vector3(0.0, 0.0, 0.0))
-	_box(tool, Vector3(0.005, 0.0, 0.009), Vector3(0.017, 0.0042, 0.023), "oxide", 0.0008)
-	_rod(tool, Vector3(0.011, 0.0042, 0.018), Vector3(0.011, 0.0068, 0.018), 0.0035, "steel_dark", 12)
+	_box(_outer_holder, Vector3(0.005, 0.0, 0.009), Vector3(0.017, 0.0042, 0.023), "oxide", 0.0008)
+	_rod(_outer_holder, Vector3(0.011, 0.0042, 0.018), Vector3(0.011, 0.0068, 0.018), 0.0035, "steel_dark", 12)
 	# Manguera articulada del refrigerante (eslabones azules) desde la parte de atrás del carro, para no tapar la
 	# pieza desde el puesto del operario; la tobera apunta a la punta en cada fotograma (aim_nozzle)
 	var p0 := Vector3(0.10, SADDLE_TOP, -0.19)
@@ -335,6 +344,22 @@ static func _inner(poly: PackedVector2Array) -> PackedVector2Array:
 ## la V de la de roscar o la rómbica de 35° de la de acabado. {} vuelve a la plaquita por defecto.
 func set_insert(t: Dictionary) -> void:
 	if _insert_mi == null:
+		return
+	var inner: bool = t.get("inner", false)
+	var drill: bool = t.get("drill", false)
+	_outer_holder.visible = not inner
+	_inner_holder.visible = inner
+	_insert_mi.visible = not drill
+	_insert_top_mi.visible = not drill
+	slide = InnerTool.slide_offset(t) if inner else Vector3.ZERO
+	tool.position = Vector3(0.0, AXIS_Y, 0.0) - slide
+	if inner and _inner_id != str(t["id"]):
+		_inner_id = str(t["id"])
+		for c in _inner_holder.get_children():
+			_inner_holder.remove_child(c)
+			c.queue_free()
+		InnerTool.build(_inner_holder, t, mats)
+	if drill:
 		return
 	var poly := insert_polygon_from(t)
 	var thick := float(t.get("s_mm", 4.76)) * 0.001

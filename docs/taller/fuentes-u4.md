@@ -7,7 +7,8 @@ Mecánica, y los convierte en la trayectoria (IR) que consume el torno (`godot/C
 |---|---|
 | `godot/core/taller/gcode.gd` | Lector de bloques (`parse_program`) e intérprete (`interpret_program`, `summarize`, `arc_center`) |
 | `godot/core/taller/gcode_cycles.gd` | Ciclos G68, G69, G81 y G82 expandidos a movimientos |
-| `godot/core/taller/gcode_dialects.gd` | `DIALECTS.fagor8055t` (semántica y página de cada código) y `DIALECTS.fanucT` (contraste, no ejecutable) |
+| `godot/core/taller/gcode_dialects.gd` | `DIALECTS.fagor8055t` (semántica y página de cada código) y `DIALECTS.fanucT` (la de Fanuc T) |
+| `godot/core/taller/gcode_fanuc.gd` | Lector e intérprete de Fanuc T ([torno-interior-fanuc.md](torno-interior-fanuc.md)) |
 | `godot/core/taller/gcode_programs.gd` | `EXAMPLE_PROGRAMS`: piezas A y B y un programa con 3 errores didácticos |
 | `godot/tests/taller/test_gcode.gd` | 19 tests |
 
@@ -213,8 +214,8 @@ La posición inicial por defecto es X100 Z100 (radio 50, Z 100). Es una elecció
 
 ## Fanuc T: tabla de contraste (N1)
 
-`DIALECTS.fanucT` no se ejecuta. Sirve para explicar los choques entre dialectos, y el intérprete la usa para dar
-pistas en los errores.
+Explica los choques entre dialectos, y los intérpretes la usan para dar pistas en los errores. Desde la segunda
+fase, Fanuc T también se ejecuta: ver [torno-interior-fanuc.md](torno-interior-fanuc.md).
 
 | Código | Fanuc T, sistema A (N1, tabla 2(a), p. 13-15) | Fagor 8055 T |
 |---|---|---|
@@ -231,10 +232,10 @@ pistas en los errores.
 ## Pendiente (fase 2)
 
 - M08 y M09: confirmar el significado en una fuente de Fagor (la tabla M la define el fabricante).
-- Canales y rebajes en G68/G69, mecanizado interior, doble perfil (bruto y pieza) y perfil en otro programa (Q).
+- Canales y rebajes en G68/G69, doble perfil (bruto y pieza) y perfil en otro programa (Q).
 - Compensación del radio de la punta (G40/G41/G42) y modos de arista (G05, G07, G50).
 - Arcos G06, G08 y G09; redondeos y chaflanes G36 y G39; coordenadas polares; G53-G59, G92 X Z y G93.
-- Roscado (G33, G34, G86, G87), ranurado (G88, G89), taladrado (G83), ciclos curvos (G84, G85) y G66.
+- Roscado (G33, G34, G86, G87), ranurado (G88, G89), ciclos curvos (G84, G85) y G66.
 - Lenguaje de alto nivel: parámetros P, instrucciones entre paréntesis y saltos.
 - Salto de bloque «/» y número de repeticiones al final del bloque.
 - M00, M01, M06, M19, M41-M44 y M45.
