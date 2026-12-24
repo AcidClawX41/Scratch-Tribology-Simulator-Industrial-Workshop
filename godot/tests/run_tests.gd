@@ -9,11 +9,35 @@
 ##   npm run godot:test -- --verbose          lista cada test
 extends SceneTree
 
+
+## Un error de script corta el test a medias sin que falle ninguna comprobación: se cuenta como fallo.
+class ScriptErrors:
+	extends Logger
+	var found: Array[String] = []
+	var _mutex := Mutex.new()
+
+	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor: bool, type: int, _bt: Array[ScriptBacktrace]) -> void:
+		if type != ERROR_TYPE_SCRIPT:
+			return
+		_mutex.lock()
+		found.append("error de script en %s:%d (%s): %s" % [file, line, function, rationale if rationale != "" else code])
+		_mutex.unlock()
+
+	func take() -> Array[String]:
+		_mutex.lock()
+		var out := found.duplicate()
+		found.clear()
+		_mutex.unlock()
+		return out
+
+
+var _script_errors := ScriptErrors.new()
 var _filter := ""
 var _verbose := false
 
 
 func _init() -> void:
+	OS.add_logger(_script_errors)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--filter="):
 			_filter = a.substr(9)
@@ -60,7 +84,7 @@ func _run() -> void:
 			await inst.call(n)
 			if inst.has_method("_end"):
 				inst.call("_end")
-			var fails: Array = inst.get("_failures")
+			var fails: Array = inst.get("_failures") + _script_errors.take()
 			if fails.size() > 0:
 				failed += 1
 				file_failed += 1

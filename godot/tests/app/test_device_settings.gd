@@ -79,6 +79,7 @@ func test_atras_de_android() -> void:
 	var out := [0]
 	m.quitter = func() -> void: out[0] += 1
 	m.show_section("taller")
+	m.pages["taller"].build()  # fuera del árbol no hay _ready()
 	m.pages["taller"].select_machine("afiladora")
 	m.show_credits()
 	m.go_back()
@@ -98,6 +99,7 @@ func test_atras_de_android() -> void:
 	m.go_back()
 	assert_eq(out[0], 1, "y hay que volver a pulsar dos veces")
 	m.show_section("bio")
+	m.pages["bio"].setup()
 	m.pages["bio"].set_page("coche")
 	m._process(m.EXIT_WINDOW_S + 0.1)
 	m.go_back()
