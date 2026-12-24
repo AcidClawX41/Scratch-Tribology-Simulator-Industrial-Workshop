@@ -123,9 +123,10 @@ window shatters it (the emergency-hammer trick) · a viper fang on copper only l
   - Cutting forces follow Kienzle's model, with published cases reproduced. Each part is inspected against an
     ISO 286 / ISO 2768 drawing and gets a mark out of 10.
 - **Milling machine and drill.** Pages for a Lagun FTV 2 and an ERLO TSAR-32, with animated diagrams of the cut and
-  3D scenes.
-- **Sharpener.** Eleven real machines, from bench grinders to a Tormek, for knives, drills and end mills. It shows the
-  edge temperature, the tempering colours and sparks only when grinding dry.
+  both machines modelled in full in 3D.
+- **Sharpener.** Twelve real machines, from bench grinders to a Tormek and an MR-13B drill grinder, for knives, drills
+  and end mills. It shows the edge temperature, the tempering colours and sparks only when grinding dry. Step-by-step
+  tutorials for complete beginners point at each button, from a 16 mm drill to a needle point.
 - **Angle grinder against car panels,** as used in fire-brigade rescues. Six discs and four body panels, with a cut
   cleanliness from 0 (clean) to 10 (dirty), kerf, burr, heat tint, burnt paint and spark colours (US Army TC 9-237).
   It is educational, not a rescue procedure.
@@ -160,6 +161,16 @@ estimate.</sub></td>
 (ISO 4288), and the deviation layer painted on the 3D part.</sub></td>
 <td><sub><b>Sharpener.</b> A wet grinder at 110 rpm gives 1.15 m/s at the stone: ideal for a kitchen knife, which never
 heats up. The edge section, the bevel angle and the temperature scale up to 723 °C are drawn below.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/media/readme/workshop-lathe-inside.png" alt="The lathe cutting an internal thread, with the part cut open and the half section drawn below"></td>
+<td><img src="docs/media/readme/guided-drill-sharpener.png" alt="The guided drill sharpening tutorial asking to set the point angle to 118 degrees"></td>
+</tr>
+<tr>
+<td><sub><b>Inside the part.</b> Boring and internal threading of part D, with the part cut open in 3D and the bore in
+the half section.</sub></td>
+<td><sub><b>Sharpening, step by step.</b> The MR-13B drill grinder: the tutorial shows the scale up close and says
+where to set it.</sub></td>
 </tr>
 </table>
 

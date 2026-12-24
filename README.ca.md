@@ -115,13 +115,17 @@ sobre coure només hi deixa una marca tènue: duresa semblant, 95 HV a la seva p
 
 - **Torn, manual i CNC.**
   - El CNC és compatible amb el control Fagor 8055 T: compensació de radi G41/G42, roscatge G33/G86 i subrutines.
+    També executa programes en el dialecte Fanuc T (sistema A).
+  - Treballa també per dins de la peça: trepat, mandrinat i roscatge interior, amb una vista en tall del forat.
   - El torn 3D talla la peça volta a volta, amb les marques d'avanç reals i la rugositat mesurada a les crestes
     simulades. Amb taladrina, encenalls i so de màquina.
   - Les forces de tall segueixen el model de Kienzle, amb casos publicats reproduïts. Cada peça s'inspecciona contra un
     plànol ISO 286 / ISO 2768 i treu una nota sobre 10.
-- **Fresadora i trepant.** Pàgines per a una Lagun FTV 2 i una ERLO TSAR-32, amb esquemes animats del tall i escenes 3D.
-- **Esmoladora.** Onze màquines reals, d'esmoladores de banc a una Tormek, per a ganivets, broques i fresses. Mostra la
-  temperatura del tall, els colors de revingut i les espurnes només en esmolar en sec.
+- **Fresadora i trepant.** Pàgines per a una Lagun FTV 2 i una ERLO TSAR-32, amb esquemes animats del tall i les
+  dues màquines modelades senceres en 3D.
+- **Esmoladora.** Dotze màquines reals, d'esmoladores de banc a una Tormek i una esmoladora de broques MR-13B, per a
+  ganivets, broques i fresses. Mostra la temperatura del tall, els colors de revingut i les espurnes només en esmolar en
+  sec. Tutorials pas a pas per a qui comença de zero assenyalen cada botó, d'una broca de 16 mm a una punta d'agulla.
 - **Radial contra panells de cotxe,** com en els rescats de bombers. Sis discos i quatre panells de carrosseria, amb una
   netedat del tall de 0 (net) a 10 (brut), amplada de tall, rebava, coloració per calor, pintura cremada i colors de
   les espurnes (US Army TC 9-237). És educatiu, no un procediment de rescat.
@@ -157,6 +161,15 @@ marcada com a estimació.</sub></td>
 <td><sub><b>Esmoladora.</b> Una esmoladora a l'aigua a 110 rpm dona 1,15 m/s a la pedra: ideal per a un ganivet de cuina,
 que no s'arriba a escalfar. A sota, la secció del tall, l'angle del bisell i l'escala de temperatura fins a 723 °C.</sub></td>
 </tr>
+<tr>
+<td><img src="docs/media/readme/workshop-lathe-inside.png" alt="El torn roscant per dins, amb la peça oberta i la mitja secció a sota"></td>
+<td><img src="docs/media/readme/guided-drill-sharpener.png" alt="El tutorial guiat d'esmolar broques demana posar l'angle de punta a 118 graus"></td>
+</tr>
+<tr>
+<td><sub><b>Per dins de la peça.</b> Mandrinat i roscatge interior de la peça D, amb la peça oberta en 3D i
+el forat a la mitja secció.</sub></td>
+<td><sub><b>Esmolar, pas a pas.</b> L'esmoladora de broques MR-13B: el tutorial acosta l'escala i diu on posar-la.</sub></td>
+</tr>
 </table>
 
 <p align="center">▶ <a href="docs/media/readme/workshop-demo-2.0.mp4"><b>Mira el taller amb so</b></a> (MP4, 30 s): el
@@ -176,7 +189,7 @@ Disseny en Fabricació Mecànica* van inspirar el taller. Està pensat per fer-s
   diu. L'alumnat aprèn a llegir un resultat amb esperit crític, no només a acceptar-lo. La interfície és en castellà.
 - **Cicles de fabricació mecànica** (*Mecanització*, *Programació de la Producció en Fabricació Mecànica*, *Disseny en
   Fabricació Mecànica*):
-  - programar un torn CNC en el dialecte del Fagor 8055 T, amb els errors indicats per número de bloc, cicles de
+  - programar un torn CNC en els dialectes Fagor 8055 T i Fanuc T, amb els errors indicats per número de bloc, cicles de
     desbast, compensació de radi, roscatge i subrutines;
   - dades de tall (*v<sub>c</sub>*, *n*, *f*, *a<sub>p</sub>*), forces de Kienzle, potència de tall i la rugositat que
     deixa l'avanç;

@@ -116,13 +116,17 @@ colmillo de víbora sobre cobre solo deja una marca tenue: dureza parecida, 95 H
 
 - **Torno, manual y CNC.**
   - El CNC es compatible con el control Fagor 8055 T: compensación de radio G41/G42, roscado G33/G86 y subrutinas.
+    También ejecuta programas en el dialecto Fanuc T (sistema A).
+  - Trabaja también por dentro de la pieza: taladrado, mandrinado y roscado interior, con una vista en corte del agujero.
   - El torno 3D corta la pieza vuelta a vuelta, con las marcas de avance reales y la rugosidad medida en las crestas
     simuladas. Con taladrina, virutas y sonido de máquina.
   - Las fuerzas de corte siguen el modelo de Kienzle, con casos publicados reproducidos. Cada pieza se inspecciona
     contra un plano ISO 286 / ISO 2768 y saca una nota sobre 10.
-- **Fresadora y taladro.** Páginas para una Lagun FTV 2 y una ERLO TSAR-32, con esquemas animados del corte y escenas 3D.
-- **Afiladora.** Once máquinas reales, de esmeriladoras de banco a una Tormek, para cuchillos, brocas y fresas. Enseña la
-  temperatura del filo, los colores de revenido y las chispas solo al afilar en seco.
+- **Fresadora y taladro.** Páginas para una Lagun FTV 2 y una ERLO TSAR-32, con esquemas animados del corte y las
+  dos máquinas modeladas enteras en 3D.
+- **Afiladora.** Doce máquinas reales, de esmeriladoras de banco a una Tormek y una afiladora de brocas MR-13B, para
+  cuchillos, brocas y fresas. Enseña la temperatura del filo, los colores de revenido y las chispas solo al afilar en
+  seco. Tutoriales paso a paso para quien empieza de cero señalan cada botón, de una broca de 16 mm a una punta de aguja.
 - **Amoladora contra paneles de coche,** como en los rescates de bomberos. Seis discos y cuatro paneles de carrocería,
   con una limpieza del corte de 0 (limpio) a 10 (sucio), ancho de corte, rebaba, coloración por calor, pintura quemada y
   colores de las chispas (US Army TC 9-237). Es educativo, no un procedimiento de rescate.
@@ -158,6 +162,15 @@ media, 1,42 kW en un motor de 3,7 kW, un tono de paso de dientes de 159 Hz (lo q
 <td><sub><b>Afiladora.</b> Una afiladora al agua a 110 rpm da 1,15 m/s en la piedra: ideal para un cuchillo de cocina,
 que no llega a calentarse. Debajo, la sección del filo, el ángulo del bisel y la escala de temperatura hasta 723 °C.</sub></td>
 </tr>
+<tr>
+<td><img src="docs/media/readme/workshop-lathe-inside.png" alt="El torno roscando por dentro, con la pieza abierta y la media sección debajo"></td>
+<td><img src="docs/media/readme/guided-drill-sharpener.png" alt="El tutorial guiado de afilado de brocas pide poner el ángulo de punta en 118 grados"></td>
+</tr>
+<tr>
+<td><sub><b>Por dentro de la pieza.</b> Mandrinado y roscado interior de la pieza D, con la pieza abierta en 3D
+y el agujero en la media sección.</sub></td>
+<td><sub><b>Afilar, paso a paso.</b> La afiladora de brocas MR-13B: el tutorial acerca la escala y dice dónde ponerla.</sub></td>
+</tr>
 </table>
 
 <p align="center">▶ <a href="docs/media/readme/workshop-demo-2.0.mp4"><b>Mira el taller con sonido</b></a> (MP4, 30 s):
@@ -176,7 +189,7 @@ en Fabricación Mecánica* inspiraron el taller. Está pensado para usarse en cl
   una regla de juego lo dice. El alumnado aprende a leer un resultado con espíritu crítico, no solo a aceptarlo.
 - **Ciclos de fabricación mecánica** (*Mecanizado*, *Programación de la Producción en Fabricación Mecánica*, *Diseño en
   Fabricación Mecánica*):
-  - programar un torno CNC en el dialecto del Fagor 8055 T, con los errores indicados por número de bloque, ciclos de
+  - programar un torno CNC en los dialectos Fagor 8055 T y Fanuc T, con los errores indicados por número de bloque, ciclos de
     desbaste, compensación de radio, roscado y subrutinas;
   - datos de corte (*v<sub>c</sub>*, *n*, *f*, *a<sub>p</sub>*), fuerzas de Kienzle, potencia de corte y la rugosidad que
     deja el avance;

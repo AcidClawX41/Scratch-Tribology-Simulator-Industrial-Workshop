@@ -18,6 +18,12 @@ Los números marcados **(juego)** son reglas inventadas para que sea divertido y
 
 ---
 
+> **Borrador, por corregir antes de programar.** Ya se sabe que, tal como está, la chapa sería indestructible en las
+> rondas 1-4, que el vidrio no frena el picado de un halcón o un águila, y que faltan la vida de los animales, el daño
+> de las armas y la munición.
+
+---
+
 ## 1. Guion
 
 ### Premisa
@@ -165,8 +171,6 @@ Antes de reutilizar nada se abre su archivo de licencia. Este proyecto es MIT y 
 | [Poly Haven](https://polyhaven.com/license): 522 modelos y 877 texturas | CC0 | **Sí, la base del mundo.** Grúa puente, persianas, generador, focos, botellas de soldar, bancos, valla, rifle, pistola, hachas, maza, cielos nocturnos |
 | [Simple FPS Weapon System](https://github.com/Jeh3no/godot-simple-fps-weapon-system-asset), Godot 4.4-4.7 | MIT (el código) | **Sí, solo el código** de armas, retroceso y cámara, adaptado. Sus modelos son de terceros y no se copian |
 | [Starter Kit FPS](https://github.com/KenneyNL/starter-kit-fps) de Kenney, Godot 4.6 | MIT y recursos CC0 | De referencia. Su estilo de dibujo no pega con el nuestro |
-| [Claude of Duty](https://github.com/mshumer/claude-of-duty), hecho con Claude Code | MIT | **Sí, las ideas**: es Three.js, no Godot. Un responsable por sistema, medir el tacto, precargar los shaders |
-| [godogen](https://github.com/htdt/godogen), Claude Code con Godot | MIT | Solo consejos sobre fallos típicos de Godot; no se copia código |
 | [Abandoned Spaceship](https://github.com/perfoon/abandoned-spaceship-godot-demo), nave abandonada en Godot | **CC BY-NC** en los recursos | **No.** La biblioteca de Godot la anuncia como MIT, pero su archivo de licencia prohíbe el uso comercial de los recursos |
 
 Todo lo que entre se apunta en `THIRD-PARTY-NOTICES.md`, con autor, enlace y licencia, aunque sea CC0 y no obligue.
@@ -179,7 +183,8 @@ válida. Montarlo con piezas CC0 da un sitio propio y sin problemas de licencia.
 - El [vídeo de los Zombies hechos por varias IA](https://www.youtube.com/watch?v=UHvXD_qveyE) parte de un motor con
   armas, zombis y sonidos **ya hechos**: las IA solo construyeron el mapa. Conclusión: primero las bases, luego el
   decorado. *(Solo he podido leer el título, la descripción y la miniatura, no ver el vídeo.)*
-- En Claude of Duty, trabajar los sistemas de uno en uno mejoró más el resultado que lanzar muchos agentes a la vez.
+- En otro juego de disparos abierto, también hecho con IA, trabajar los sistemas de uno en uno mejoró más el resultado
+  que hacerlo todo a la vez.
 - Sus puntos flojos fueron las manos, los personajes rígidos y los fotogramas. Aquí serán los mismos.
 
 ---
