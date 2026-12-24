@@ -135,6 +135,9 @@ agentes (como mucho 2 a la vez):
   - la sustentación del ave con viento de cola usa v² sin signo: un ala con el aire por detrás sustenta mucho menos
     (estimación pendiente de fuente).
 
+- [ ] **Modo asedio (opcional).** Turno de noche en el taller contra animales zombis, con barricadas que aguantan lo que
+  dice la física de garras. Guion, reglas, arquitectura y fases en [ASEDIO.md](ASEDIO.md).
+
 ## 1.x (Tauri y Expo)
 
 - [x] **AppImage con Mesa reciente** (tauri-apps/tauri#15976): el arreglo de Tauri (#16062, 2.12) no está publicado;
