@@ -93,7 +93,7 @@ static func materials(art: String, mobile: bool) -> Dictionary:
 			"clump": 0.8, "thick": 1.0, "comb": 1.0, "droop": 0.1, "pattern": 0, "tone_var": 0.14, "breath_mm": 0.0, "rough": 0.82, "spec": 0.22 } }
 		out["feather"] = { "shader": "feather", "params": { "bar_color": _c(String(fe[2])), "edge_color": _c(String(fe[1])),
 			"down_color": _c(String(fe[3])), "shaft_color": _c(String(fe[1])), "barb_mm": 0.5 * k, "breath_mm": 6.0 * k } }
-		out["lips"] = { "shader": "skin", "params": { "mode": 5, "color_a": _c(String(skin[0])).darkened(0.3), "color_b": _c(String(skin[1])), "rough": 0.45,
+		out["lips"] = { "shader": "skin", "params": { "mode": 5, "color_a": _c(String(skin[0])).darkened(0.62), "color_b": _c(String(skin[1])).darkened(0.4), "rough": 0.45,
 			"spec": 0.3, "relief_mm": 0.05, "detail": detail } }
 	return out
 
@@ -187,13 +187,13 @@ static func model(art: String, anchors: Dictionary, claw: Dictionary, mobile: bo
 	var u_nm := (cum[1]) / tot
 	var ut := func(f: float) -> float: return lerpf(u_hip, 1.0, f)
 	var sp := BodyKit.spine(sp_pts, n_st)
-	var top_k := [[0.0, hh * 0.45], [u_out, neck_r * 0.92], [u_nm, neck_r * 0.98], [u_sh - 0.04, neck_r * 1.35], [u_sh + 0.01, depth * 0.38],
+	var top_k := [[0.0, hh * 0.45], [u_out * 0.55, hh * 0.84], [u_out, maxf(neck_r * 0.92, hh * 1.02)], [u_nm, neck_r * 0.98], [u_sh - 0.04, neck_r * 1.35], [u_sh + 0.01, depth * 0.38],
 		[lerpf(u_sh, u_hip, 0.5), depth * 0.42], [u_hip, depth * 0.38], [ut.call(0.08), tail_r * 1.08], [ut.call(0.4), _tail_r(tail_r, 0.4)],
 		[ut.call(0.75), _tail_r(tail_r, 0.75)], [1.0, _tail_r(tail_r, 1.0)]]
-	var bot_k := [[0.0, hh * 0.5], [u_out, neck_r * 1.0], [u_nm, neck_r * 1.05], [u_sh - 0.04, neck_r * 1.5], [u_sh + 0.03, depth * 0.55],
+	var bot_k := [[0.0, hh * 0.5], [u_out * 0.55, hh * 0.88], [u_out, maxf(neck_r, hh * 1.06)], [u_nm, neck_r * 1.05], [u_sh - 0.04, neck_r * 1.5], [u_sh + 0.03, depth * 0.55],
 		[lerpf(u_sh, u_hip, 0.45), depth * 0.6], [u_hip - 0.03, depth * 0.45], [ut.call(0.06), tail_r * 1.18], [ut.call(0.4), _tail_r(tail_r, 0.4) * 1.05],
 		[ut.call(0.75), _tail_r(tail_r, 0.75)], [1.0, _tail_r(tail_r, 1.0)]]
-	var side_k := [[0.0, hw * 0.5], [u_out, neck_r * 0.88], [u_nm, neck_r * 0.92], [u_sh - 0.04, neck_r * 1.3], [u_sh + 0.02, width * 0.45],
+	var side_k := [[0.0, hw * 0.5], [u_out * 0.55, hw * 0.85], [u_out, maxf(neck_r * 0.88, hw * 1.0)], [u_nm, neck_r * 0.92], [u_sh - 0.04, neck_r * 1.3], [u_sh + 0.02, width * 0.45],
 		[lerpf(u_sh, u_hip, 0.5), width * 0.5], [u_hip, width * 0.48], [ut.call(0.08), tail_r * 0.92], [ut.call(0.4), _tail_r(tail_r, 0.4) * 0.9],
 		[ut.call(0.75), _tail_r(tail_r, 0.75) * 0.9], [1.0, _tail_r(tail_r, 1.0)]]
 	var br_k := [[0.0, 0.0], [u_sh, 0.4], [lerpf(u_sh, u_hip, 0.4), 1.0], [lerpf(u_sh, u_hip, 0.8), 0.9], [u_hip + 0.03, 0.2], [ut.call(0.15), 0.0], [1.0, 0.0]]
@@ -695,10 +695,10 @@ static func _head_recon(art: String, L: float, mobile: bool) -> Dictionary:
 	var Ws := CareAnatomy.value(art, "snout_width_m", 0.022) * float(CareAnatomy.head_draw("velociraptor", "skin_w", 1.12))
 	var u_orb := 1.0 - CareAnatomy.value(art, "snout_m", 0.14) / CareAnatomy.value(art, "skull_m", 0.23)
 	# el perfil de arriba (lo alto sobre la espina, m) y el alto entero con la mandíbula, de la nuca (0) a la punta (1)
-	var top_k := [[0.0, 0.42 * D], [0.12, 0.56 * D], [0.25, 0.6 * D], [u_orb - 0.02, 0.54 * D], [0.5, 0.65 * Ds], [0.62, 0.52 * Ds], [0.74, 0.42 * Ds],
-		[0.8, 0.39 * Ds], [0.88, 0.43 * Ds], [0.94, 0.41 * Ds], [1.0, 0.27 * Ds]]
-	var tall_k := [[0.0, D + 0.4 * Dm], [0.15, D + 0.6 * Dm], [0.3, D + 0.55 * Dm], [u_orb + 0.01, Ds + 0.8 * Dm], [0.6, 0.8 * Ds + 0.66 * Dm],
-		[0.75, 0.66 * Ds + 0.62 * Dm], [0.88, 0.55 * Ds + 0.58 * Dm], [0.96, 0.45 * Ds + 0.47 * Dm], [1.0, 0.3 * Ds + 0.3 * Dm]]
+	var top_k := [[0.0, 0.42 * D], [0.12, 0.56 * D], [0.25, 0.6 * D], [u_orb - 0.02, 0.54 * D], [0.5, 0.7 * Ds], [0.62, 0.59 * Ds], [0.74, 0.5 * Ds],
+		[0.8, 0.48 * Ds], [0.88, 0.52 * Ds], [0.94, 0.48 * Ds], [1.0, 0.3 * Ds]]
+	var tall_k := [[0.0, D + 0.4 * Dm], [0.15, D + 0.6 * Dm], [0.3, D + 0.55 * Dm], [u_orb + 0.01, 1.06 * Ds + 0.9 * Dm], [0.6, 0.92 * Ds + 0.8 * Dm],
+		[0.75, 0.82 * Ds + 0.74 * Dm], [0.88, 0.74 * Ds + 0.68 * Dm], [0.95, 0.6 * Ds + 0.55 * Dm], [1.0, 0.38 * Ds + 0.36 * Dm]]
 	var bot_k: Array = []
 	for e: Array in tall_k:
 		bot_k.append([float(e[0]), float(e[1]) - BodyKit.sample_smooth(top_k, float(e[0]))])

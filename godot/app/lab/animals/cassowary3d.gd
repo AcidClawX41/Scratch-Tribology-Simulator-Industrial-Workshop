@@ -38,7 +38,7 @@ const HIP := Vector3(-6, 86, 10)
 const KNEE := Vector3(8, 80, 11)
 const ANKLE := Vector3(-4, 36, 9)
 const MTP := Vector3(4, 5.8, 8.5)
-const EYE := Vector3(45.5, 144.4, 3.25)
+const EYE := Vector3(45.5, 144.3, 2.55)
 const NECK := Vector3(20, 110, 0)
 const HEAD := Vector3(37, 140, 0)
 ## Largo de la daga (cm): el alcance de la garra del catálogo, 110 mm (Data.CLAWS «casuario»).
@@ -113,7 +113,7 @@ static func _leg(m: Rig3D.Model, s: float) -> void:
 	# los dedos: el III al frente (el mayor), el IV hacia fuera y el II hacia dentro, con la daga
 	_toe(m, "III" + sf, "pie" + sf, mtp + Vector3(0.5, 0, 0), 3.0 * s, 19.0, 3.8, [0.4, 0.74], s, false)
 	_toe(m, "IV" + sf, "pie" + sf, mtp + Vector3(-0.5, 0, 2.2 * s), 26.0 * s, 15.5, 3.4, [0.38, 0.72], s, false)
-	_toe(m, "II" + sf, "pie" + sf, mtp + Vector3(-0.3, 0.2, -2.2 * s), -23.0 * s, 11.5, 3.5, [0.55], s, true)
+	_toe(m, "II" + sf, "pie" + sf, mtp + Vector3(-0.3, 0.2, -3.4 * s), -16.0 * s, 11.5, 3.5, [0.55], s, true)
 
 
 ## Un dedo que apoya: sale de la articulación (base, algo levantada) y baja hasta el suelo por su almohadilla; sus
@@ -158,11 +158,13 @@ static func _toe(m: Rig3D.Model, name: String, parent: String, base: Vector3, ya
 	var last: String = bones[bones.size() - 1]
 	var far := s < 0.0
 	if dagger:
-		# la daga: casi recta, hacia delante y apenas hacia abajo, desde encima de la última falange
-		m.claw(last, "daga" + name.substr(name.length() - 2), tip + Vector3(0, r * 0.3, 0) - tip_dir * 1.0, tip_dir + Vector3(0, 0.08, 0), Vector3.UP,
+		# la daga: casi recta, desde encima de la última falange y al frente (en la dirección del dedo, las dos se cruzaban
+		# entre las patas)
+		m.claw(last, "daga" + name.substr(name.length() - 2), tip + Vector3(0, r * 0.3, 0) + tip_dir * 0.2, Vector3(1.0, tip_dir.y + 0.08, 0.0), Vector3.UP,
 			DAGGER_CM, 2.7, 1.7, 14.0, far)
 	else:
-		m.claw(last, "una" + name, tip + Vector3(0, r * 0.2, 0) - tip_dir * 0.8, tip_dir + Vector3(0, 0.12, 0), Vector3.UP, 3.6, 1.9, 1.5, 40.0, far)
+		# la uña nace en el borde del dedo: más atrás, la punta redonda del dedo la tapaba casi entera
+		m.claw(last, "una" + name, tip + Vector3(0, r * 0.16, 0) + tip_dir * (r * 0.32), tip_dir + Vector3(0, 0.12, 0), Vector3.UP, 3.6, 1.9, 1.5, 40.0, far)
 
 
 ## Punto a una fracción f del largo de una polilínea.
@@ -293,7 +295,7 @@ static func _neck_head(m: Rig3D.Model, female: bool) -> void:
 		c = c.lerp(Color("#5a3ea8"), ventral * 0.5 * smoothstep(0.3, 0.8, s01))
 		return c
 	m.loft("cuello", "piel", [[Vector3(15, 104, 0), 7.5, 8.5, 7.5], [Vector3(21, 115, 0), 5.8, 6.4, 5.6], [Vector3(27, 125, 0), 4.9, 5.4, 4.7],
-		[Vector3(32, 133, 0), 4.3, 4.7, 4.1], [Vector3(37, 139.5, 0), 4.1, 4.3, 4.0]], { "segs": 18, "rings": 12, "paint": neck, "tile": 2.2 })
+		[Vector3(32, 133, 0), 4.3, 4.7, 4.1], [Vector3(36.4, 139.5, 0), 4.0, 4.0, 3.75], [Vector3(40.0, 143.0, 0), 3.4, 3.2, 3.0]], { "segs": 18, "rings": 12, "paint": neck, "tile": 2.2 })
 	# el cuello de plumas donde el cuello desnudo sale del plumaje
 	m.loft("cuello", "plumaje", [[Vector3(12, 100, 0), 10.0, 11.0, 10.5], [Vector3(18, 108, 0), 8.0, 9.0, 8.0], [Vector3(21, 113, 0), 6.6, 7.4, 6.4]],
 		{ "segs": 18, "rings": 4, "col": Color(PLUME, 0.8), "tile": 4.0 })
@@ -310,19 +312,19 @@ static func _neck_head(m: Rig3D.Model, female: bool) -> void:
 	# las carúnculas rojas, que cuelgan de la garganta: dos lóbulos aplastados (la hembra, más largos)
 	var drop := 15.0 if female else 10.0
 	for s: float in [1.0, -1.0]:
-		var top := Vector3(41.5, 131.0, 1.6 * s)
+		var top := Vector3(35.2, 131.5, 1.7 * s)
 		var wat := func(s01: float, _u: float, _p: Vector3) -> Color: return WATTLE.lerp(Color("#ec4d3d"), s01 * 0.8)
-		m.loft("cuello", "piel", [[top, 1.2, 1.2, 0.9], [top + Vector3(1.4, -drop * 0.35, 0.25 * s), 2.6, 2.4, 1.0],
+		m.loft("cuello", "piel", [[top + Vector3(-1.2, 1.6, 0.0), 1.0, 1.0, 0.8], [top, 1.5, 1.5, 1.0], [top + Vector3(1.4, -drop * 0.35, 0.25 * s), 2.6, 2.4, 1.0],
 			[top + Vector3(1.8, -drop * 0.75, 0.35 * s), 2.2, 2.0, 0.85], [top + Vector3(1.4, -drop, 0.35 * s), 0.5, 0.5, 0.4]],
 			{ "segs": 12, "rings": 7, "paint": wat, "side": Vector3.BACK, "cap1": "round", "tile": 1.5 })
 	# la cabeza: piel azul, pequeña, con la frente algo más clara
 	var head_col := func(s01: float, u: float, _p: Vector3) -> Color:
 		return blue.lerp(sk[1], 0.35 * (1.0 - smoothstep(0.05, 0.3, absf(u - 0.5))) * (1.0 - s01)).lerp(sk[2], 0.3 * (1.0 - smoothstep(0.0, 0.2, minf(u, 1.0 - u))))
-	m.loft("cabeza", "piel", [[Vector3(34.0, 141.5, 0), 3.2, 3.4, 3.0], [Vector3(38.0, 143.2, 0), 4.5, 4.0, 3.6], [Vector3(43.0, 143.5, 0), 4.2, 3.6, 3.4],
-		[Vector3(48.0, 142.8, 0), 3.2, 2.9, 2.6], [Vector3(51.0, 142.3, 0), 2.6, 2.4, 2.1]], { "segs": 18, "rings": 9, "paint": head_col, "tile": 1.6 })
+	m.loft("cabeza", "piel", [[Vector3(33.2, 139.6, 0), 1.6, 1.6, 1.5], [Vector3(34.6, 141.6, 0), 3.6, 3.7, 3.2], [Vector3(38.0, 143.0, 0), 4.6, 4.3, 3.8], [Vector3(43.0, 143.5, 0), 4.2, 3.6, 3.4],
+		[Vector3(48.0, 142.8, 0), 3.2, 2.9, 2.6], [Vector3(51.6, 142.3, 0), 2.6, 2.4, 1.9]], { "segs": 18, "rings": 9, "paint": head_col, "tile": 1.6 })
 	# el pico: negro, aplastado de lado, la punta algo curvada hacia abajo
-	m.loft("cabeza", "queratina", [[Vector3(49.0, 142.5, 0), 2.6, 2.2, 2.0], [Vector3(54.0, 142.2, 0), 1.9, 1.7, 1.6], [Vector3(59.5, 141.2, 0), 1.15, 1.0, 1.0],
-		[Vector3(64.0, 139.4, 0), 0.15, 0.15, 0.15]], { "segs": 12, "rings": 8, "cap1": "point", "col": BILL, "tile": 1.5 })
+	m.loft("cabeza", "queratina", [[Vector3(49.0, 142.5, 0), 2.5, 2.2, 1.9], [Vector3(52.0, 142.5, 0), 2.6, 2.2, 1.75], [Vector3(56.0, 142.2, 0), 2.1, 1.8, 1.45],
+		[Vector3(60.0, 141.4, 0), 1.45, 1.2, 1.0], [Vector3(62.6, 140.3, 0), 0.75, 0.55, 0.5], [Vector3(63.6, 139.3, 0), 0.15, 0.15, 0.15]], { "segs": 12, "rings": 12, "cap1": "point", "col": BILL, "tile": 1.5 })
 	# el casco: de canto (una hoja alta y estrecha) con el filo de arriba redondeado; queratina parda, más clara arriba (el
 	# del macho, más bajo)
 	var hk := 1.0 if female else 0.68

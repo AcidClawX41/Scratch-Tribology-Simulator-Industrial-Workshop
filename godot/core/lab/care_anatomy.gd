@@ -202,7 +202,7 @@ const VELOCIRAPTOR_SKULL := {
 ## asoma la oreja sobre el pelo de la cabeza (ear_show, del largo medido; o su tamaño de dibujo, ear_m) y la trufa (nose:
 ## ancho y alto, fracciones del ancho del hocico).
 const HEAD_DRAW := {
-	"oso": { "skin_w": 1.08, "eye_r_m": 0.0105, "ear_show": 0.6, "nose": [0.86, 0.56], "quality": "dibujo" },
+	"oso": { "skin_w": 1.08, "eye_r_m": 0.0125, "ear_show": 0.6, "nose": [0.86, 0.56], "quality": "dibujo" },
 	"tigre": { "skin_k": 1.08, "skin_w": 1.09, "ear_m": 0.075, "nose": [0.46, 0.32], "quality": "dibujo" },
 	"velociraptor": { "skin_k": 1.03, "skin_w": 1.12, "eye_r_m": 0.0145, "quality": "dibujo" },
 }

@@ -50,20 +50,20 @@ const LOOK := {
 ## hocico corto y ancho con las almohadillas de los bigotes, la trufa pequeña y la barbilla; la gorguera en los carrillos.
 const HEAD := {
 	"tigre": {
-		"top": [[0.0, 0.7], [0.14, 0.9], [0.32, 1.0], [0.48, 0.99], [0.6, 0.9], [0.68, 0.8], [0.78, 0.72], [0.88, 0.66], [0.95, 0.61], [1.0, 0.52]],
-		"bot": [[0.0, 0.92], [0.24, 1.0], [0.44, 0.95], [0.58, 0.85], [0.7, 0.76], [0.8, 0.72], [0.9, 0.68], [0.96, 0.62], [1.0, 0.54]],
-		"side": [[0.0, 0.84], [0.2, 0.98], [0.38, 1.03], [0.5, 1.0], [0.6, 0.86], [0.68, 0.72], [0.78, 0.66], [0.88, 0.62], [0.95, 0.56], [1.0, 0.44]],
+		"top": [[0.0, 0.7], [0.14, 0.9], [0.32, 1.0], [0.46, 0.98], [0.58, 0.88], [0.68, 0.74], [0.78, 0.64], [0.88, 0.57], [0.95, 0.52], [1.0, 0.44]],
+		"bot": [[0.0, 0.92], [0.24, 1.0], [0.44, 0.95], [0.58, 0.87], [0.7, 0.8], [0.8, 0.77], [0.9, 0.73], [0.96, 0.66], [1.0, 0.54]],
+		"side": [[0.0, 0.84], [0.2, 0.98], [0.36, 1.06], [0.48, 1.03], [0.58, 0.9], [0.67, 0.76], [0.76, 0.67], [0.86, 0.63], [0.94, 0.57], [1.0, 0.44]],
 		"nt": [[0.0, 2.2], [0.5, 2.3], [0.8, 2.6], [1.0, 2.5]], "nb": [[0.0, 2.0], [0.6, 2.2], [1.0, 2.4]],
-		"stop": 0.68, "eye": [0.61, 0.4, 0.74], "ear": [0.25, 0.13, 0.25], "bridge": 0.16, "brow_narrow": 0.45, "cap": 0.34, "nose_at": [0.78, 0.5, 0.1],
+		"stop": 0.68, "eye": [0.61, 0.4, 0.74], "ear": [0.25, 0.13, 0.25], "bridge": 0.16, "brow_narrow": 0.45, "cap": 0.34, "nose_at": [0.72, 0.56, 0.17],
 		"lip": [[0.63, -0.44], [0.72, -0.48], [0.82, -0.5], [0.9, -0.48], [0.96, -0.42]],
 		"fur": { "muzzle": 0.17, "face": 0.26, "brow": 0.3, "ruff": 1.0, "nose": 0.05 } },
 	"oso": {
-		"top": [[0.0, 0.64], [0.14, 0.86], [0.3, 0.98], [0.44, 1.0], [0.55, 0.94], [0.62, 0.8], [0.68, 0.64], [0.76, 0.56], [0.86, 0.52], [0.94, 0.5], [1.0, 0.42]],
-		"bot": [[0.0, 0.9], [0.22, 1.0], [0.4, 0.98], [0.52, 0.9], [0.62, 0.78], [0.74, 0.67], [0.86, 0.6], [0.95, 0.54], [1.0, 0.46]],
-		"side": [[0.0, 0.8], [0.2, 0.93], [0.4, 1.0], [0.52, 0.98], [0.6, 0.84], [0.66, 0.64], [0.72, 0.5], [0.82, 0.46], [0.92, 0.43], [1.0, 0.37]],
+		"top": [[0.0, 0.64], [0.14, 0.86], [0.3, 0.98], [0.42, 1.0], [0.52, 0.94], [0.6, 0.83], [0.68, 0.72], [0.77, 0.64], [0.87, 0.58], [0.95, 0.54], [1.0, 0.45]],
+		"bot": [[0.0, 0.9], [0.22, 1.0], [0.4, 0.98], [0.54, 0.92], [0.66, 0.83], [0.77, 0.74], [0.88, 0.65], [0.95, 0.57], [1.0, 0.46]],
+		"side": [[0.0, 0.8], [0.2, 0.93], [0.4, 1.0], [0.5, 0.98], [0.58, 0.9], [0.66, 0.78], [0.74, 0.66], [0.83, 0.57], [0.92, 0.51], [1.0, 0.42]],
 		"nt": [[0.0, 2.2], [0.45, 2.7], [0.6, 2.7], [0.75, 2.8], [1.0, 2.5]], "nb": [[0.0, 2.0], [0.6, 2.2], [1.0, 2.4]],
-		"stop": 0.67, "eye": [0.64, 0.4, 0.66], "ear": [0.3, 0.11, 0.6], "bridge": 0.24, "brow_narrow": 0.18, "cap": 0.3, "nose_at": [0.12, 0.42, 0.24],
-		"lip": [[0.66, -0.38], [0.74, -0.33], [0.84, -0.3], [0.93, -0.29], [0.98, -0.26]],
+		"stop": 0.66, "eye": [0.61, 0.42, 0.28], "ear": [0.3, 0.11, 0.6], "bridge": 0.24, "brow_narrow": 0.18, "cap": 0.3, "nose_at": [0.62, 0.5, 0.26],
+		"lip": [[0.61, -0.4], [0.67, -0.43], [0.76, -0.41], [0.86, -0.36], [0.93, -0.33], [0.98, -0.28]],
 		"fur": { "muzzle": 0.13, "face": 0.3, "brow": 0.4, "ruff": 1.0, "nose": 0.05 } },
 }
 
@@ -124,7 +124,7 @@ static func materials(art: String, mobile: bool) -> Dictionary:
 		"whisker": { "shader": "skin", "params": { "mode": 5, "color_a": Color(0.96, 0.95, 0.92), "color_b": Color(0.85, 0.83, 0.8), "rough": 0.3,
 			"spec": 0.5, "relief_mm": 0.0, "detail": 0.0 } },
 		"eye": { "shader": "eye", "params": { "iris_color": _c(String((lk.iris as Array)[0])), "iris_dark": _c(String((lk.iris as Array)[1])),
-			"sclera_color": Color(0.85, 0.8, 0.72) if tiger else Color(0.55, 0.45, 0.4), "iris_r": 0.8 if tiger else 0.7, "pupil_r": 0.32 if tiger else 0.4 } },
+			"sclera_color": Color(0.85, 0.8, 0.72) if tiger else Color(0.2, 0.13, 0.09), "iris_r": 0.8 if tiger else 0.88, "pupil_r": 0.32 if tiger else 0.4 } },
 		# el párpado, del color de la piel de alrededor (el blanco de alrededor del ojo del tigre, el pardo del oso), con su
 		# borde negro
 		"lid": { "shader": "skin", "params": { "mode": 6, "color_a": _c(String(lk.belly)).darkened(0.3) if tiger else _c(String(fur[1])).darkened(0.35),
@@ -221,13 +221,15 @@ static func model(art: String, anchors: Dictionary, claw: Dictionary, mobile: bo
 	# dónde sale el cuello de la cabeza (por la nuca)
 	var u_out := clampf(head_len * 0.45 / arc_len, 0.02, 0.2)
 	var nr := 0.13 if tiger else 0.17
+	# el cuello recoge la nuca (a su altura ya es tan grueso como ella): las dos superficies se cruzan de refilón y el pelo
+	# tapa el cruce; antes el cuello salía más fino que la cabeza y se veía un collar
 	# el pecho hondo, la cintura recogida (el tigre) y la grupa; el oso, redondo y con la tripa llena
-	var top_k := [[0.0, hh * 0.4], [u_out, nr * 0.74], [u_out + 0.05, nr * 0.95], [u_sh * 0.65, nr * 1.08], [u_sh, depth * (0.5 if tiger else 0.56)],
+	var top_k := [[0.0, hh * 0.4], [u_out * 0.5, hh * 0.84], [u_out, hh * 1.0], [u_out + 0.05, maxf(nr * 0.95, hh * 1.03)], [u_sh * 0.65, nr * 1.08], [u_sh, depth * (0.5 if tiger else 0.56)],
 		[lerpf(u_sh, u_hip, 0.55), depth * (0.38 if tiger else 0.46)], [u_hip, depth * 0.44], [0.95, depth * 0.32], [1.0, depth * 0.2]]
-	var bot_k := [[0.0, hh * 0.45], [u_out, nr * 0.8], [u_out + 0.05, nr * 1.02], [u_sh * 0.65, nr * 1.18], [u_sh + 0.03, depth * 0.52],
+	var bot_k := [[0.0, hh * 0.45], [u_out * 0.5, hh * 0.9], [u_out, hh * 1.04], [u_out + 0.05, maxf(nr * 1.02, hh * 1.08)], [u_sh * 0.65, nr * 1.18], [u_sh + 0.03, depth * 0.52],
 		[lerpf(u_sh, u_hip, 0.35), depth * 0.5], [lerpf(u_sh, u_hip, 0.7), depth * (0.36 if tiger else 0.5)], [u_hip - 0.02, depth * 0.38],
 		[0.95, depth * 0.3], [1.0, depth * 0.2]]
-	var side_k := [[0.0, hw * 0.45], [u_out, nr * 0.8], [u_out + 0.05, nr * 0.98], [u_sh * 0.65, nr * 1.12], [u_sh + 0.04, width * 0.5],
+	var side_k := [[0.0, hw * 0.45], [u_out * 0.5, hw * 0.85], [u_out, hw * 0.98], [u_out + 0.05, maxf(nr * 0.98, hw * 1.02)], [u_sh * 0.65, nr * 1.12], [u_sh + 0.04, width * 0.5],
 		[lerpf(u_sh, u_hip, 0.6), width * (0.42 if tiger else 0.5)], [u_hip, width * 0.5], [0.95, width * 0.34], [1.0, width * 0.2]]
 	var br_k := [[0.0, 0.0], [u_sh, 0.4], [lerpf(u_sh, u_hip, 0.4), 1.0], [lerpf(u_sh, u_hip, 0.75), 1.0], [u_hip, 0.3], [1.0, 0.0]]
 	var zone_k := [[0.0, 0.75], [u_sh * 0.7, 0.75], [u_sh, 0.0], [1.0, 0.0]]
@@ -348,9 +350,9 @@ static func _limb(root_p: Vector3, an: Transform3D, r_root: float, arm_r: float,
 	var u_r := 0.05 / l_all
 	var sp := BodyKit.spine(pts, 16 if mobile else 30)
 	var n := sp.size()
-	var r_k := [[0.0, r_root * 0.9], [u_r, r_root], [lerpf(u_r, u_j, 0.5), lerpf(r_root, arm_r * 1.9, 0.6)], [u_j - 0.04, arm_r * 1.8],
+	var r_k := [[0.0, r_root * 0.6], [u_r, r_root * 0.96], [lerpf(u_r, u_j, 0.5), lerpf(r_root, arm_r * 1.9, 0.6)], [u_j - 0.04, arm_r * 1.8],
 		[u_j, arm_r * 1.68], [lerpf(u_j, 1.0, 0.35), arm_r * 1.4], [lerpf(u_j, 1.0, 0.75), arm_r * 1.14], [1.0, arm_r * 1.06]]
-	var v_k := [[0.0, r_root * 0.78], [u_r, r_root * 0.85], [lerpf(u_r, u_j, 0.5), lerpf(r_root * 0.85, arm_r * 1.7, 0.6)], [u_j, arm_r * 1.5],
+	var v_k := [[0.0, r_root * 0.5], [u_r, r_root * 0.82], [lerpf(u_r, u_j, 0.5), lerpf(r_root * 0.85, arm_r * 1.7, 0.6)], [u_j, arm_r * 1.5],
 		[lerpf(u_j, 1.0, 0.35), arm_r * 1.3], [lerpf(u_j, 1.0, 0.75), arm_r * 1.12], [1.0, arm_r * 1.06]]
 	var lr := BodyKit.profile(n, v_k)
 	var lz := BodyKit.profile(n, r_k)
@@ -503,7 +505,7 @@ static func _head(art: String, L: float, hw: float, hh: float, rng: Rng, mobile:
 		var pts := PackedVector3Array()
 		for e: Array in lip_uv:
 			var spl: Array = BodyKit.surface_point(skull, float(e[0]), float(e[1]) if s > 0.0 else 1.0 - float(e[1]))
-			pts.append((spl[0] as Vector3) + (spl[1] as Vector3) * 0.0006)
+			pts.append((spl[0] as Vector3) + (spl[1] as Vector3) * hh * (0.005 if tiger else 0.014))
 		lip_pts.append_array(pts)
 		var lsp := BodyKit.spine(pts, 12 if mobile else 24)
 		var lr := BodyKit.profile(lsp.size(), [[0.0, hh * 0.026], [0.3, hh * 0.03], [1.0, hh * 0.022]])
@@ -551,7 +553,7 @@ static func _head(art: String, L: float, hw: float, hh: float, rng: Rng, mobile:
 			ruff = maxf(ruff, (1.0 - smoothstep(lerpf(x0, x1, 0.1), lerpf(x0, x1, 0.32), v.x)))
 			ruff = maxf(ruff, smoothstep(0.6, 0.95, qz) * (1.0 - smoothstep(lerpf(x0, x1, 0.32), lerpf(x0, x1, 0.55), v.x)))
 		f = lerpf(f, float(fk.ruff), ruff)
-		f *= smoothstep(er * 1.05, er * (2.2 if tiger else 4.2), minf(v.distance_to(e_r), v.distance_to(e_l)))
+		f *= smoothstep(er * 1.05, er * (2.2 if tiger else 3.0), minf(v.distance_to(e_r), v.distance_to(e_l)))
 		f = minf(f, lerpf(float(fk.nose), 1.0, smoothstep(nose_big * 0.9, nose_big * 2.0, v.distance_to(nose_c))))
 		var dl := INF
 		for lp: Vector3 in lip_pts:
@@ -638,7 +640,7 @@ static func _head(art: String, L: float, hw: float, hh: float, rng: Rng, mobile:
 		parts["Ojo_" + tag] = { "arrays": BodyKit.ellipsoid(Vector3.ZERO, Vector3.ONE * er, Basis(Vector3.BACK, -PI * 0.5), 20 if mobile else 32, 14 if mobile else 24), "mat": "eye", "node": "eye_" + tag }
 		parts["Parpado_" + tag + "_sup"] = { "arrays": BodyKit.eyelid(er * 1.06, true, 100.0, mobile, 38.0), "mat": "lid", "node": "lid_" + tag + "_sup" }
 		parts["Parpado_" + tag + "_inf"] = { "arrays": BodyKit.eyelid(er * 1.06, false, 104.0, mobile, 38.0), "mat": "lid", "node": "lid_" + tag + "_inf" }
-		nodes["lid_" + tag + "_sup"] = { "parent": "eye_" + tag, "xf": Transform3D.IDENTITY, "open_deg": 56.0 if tiger else 46.0 }
+		nodes["lid_" + tag + "_sup"] = { "parent": "eye_" + tag, "xf": Transform3D.IDENTITY, "open_deg": 56.0 if tiger else 58.0 }
 		nodes["lid_" + tag + "_inf"] = { "parent": "eye_" + tag, "xf": Transform3D.IDENTITY, "open_deg": 18.0 if tiger else 16.0 }
 		eyes.append({ "tag": tag, "r": er, "kind": "mamifero" })
 	# la mascarilla: del hocico, delante de los ojos, a pasada la trufa (el hocico entero dentro, con su pelo)

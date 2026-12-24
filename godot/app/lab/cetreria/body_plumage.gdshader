@@ -55,7 +55,7 @@ vec3 face_color(vec3 q, vec3 base) {
 	vec3 c = base;
 	if (face == 0) {
 		// águila real: la nuca y la coronilla doradas, la cara parda
-		float nape = smoothstep(0.15, 0.45, q.y + (0.2 - q.x) * 0.6) * (1.0 - smoothstep(0.55, 0.75, q.x));
+		float nape = smoothstep(0.0, 0.6, q.y + (0.2 - q.x) * 0.6) * (1.0 - smoothstep(0.4, 0.75, q.x));
 		c = mix(back_color, head_color, nape);
 	} else if (face == 1) {
 		// arpía: la cabeza gris clara, la cresta más oscura, la garganta blanquecina
@@ -68,19 +68,20 @@ vec3 face_color(vec3 q, vec3 base) {
 		c = mix(pale_color, mark_color, clamp(hood + malar, 0.0, 1.0));
 	} else if (face == 3) {
 		// búho real: el disco facial leonado con su borde oscuro; la frente y la coronilla con rayas; la garganta blanca
-		float disc_r = length(vec2((q.x - 0.45) * 1.1, q.y * 0.95)) ;
-		float disc = (1.0 - smoothstep(0.62, 0.7, disc_r)) * step(0.0, q.x);
-		float rim = (1.0 - smoothstep(0.03, 0.08, abs(disc_r - 0.68))) * step(0.15, q.x);
+		// (el disco es la cara de delante: se mide a lo ancho y a lo alto)
+		float disc_r = length(vec2(az * 0.98, q.y * 0.95));
+		float front = smoothstep(0.25, 0.45, q.x);
+		float disc = (1.0 - smoothstep(0.7, 0.78, disc_r)) * front;
+		float rim = (1.0 - smoothstep(0.03, 0.08, abs(disc_r - 0.77))) * front;
 		c = mix(back_color, head_color, disc);
 		c = mix(c, mark_color, rim * 0.9);
-		c = mix(c, pale_color, (1.0 - smoothstep(0.12, 0.22, length(vec2(q.x - 0.62, q.y + 0.55)))));
+		c = mix(c, pale_color, (1.0 - smoothstep(0.12, 0.22, length(vec2(az * 0.6, q.y + 0.72)))) * front);
 	} else if (face == 4) {
 		// lechuza: el disco facial blanco en forma de corazón con el borde ocre; la coronilla dorada
-		float hx = (q.x - 0.5) * 1.15;
-		float hy = q.y * 0.9 + 0.08;
-		float heart = length(vec2(hx, hy - abs(q.z) * 0.15));
-		float disc = (1.0 - smoothstep(0.6, 0.66, heart)) * step(0.05, q.x);
-		float rim = (1.0 - smoothstep(0.02, 0.06, abs(heart - 0.64))) * step(0.1, q.x);
+		float heart = length(vec2(az * 0.95, q.y * 0.95 + 0.14 - az * 0.3));
+		float front = smoothstep(0.25, 0.45, q.x);
+		float disc = (1.0 - smoothstep(0.68, 0.74, heart)) * front;
+		float rim = (1.0 - smoothstep(0.02, 0.07, abs(heart - 0.74))) * front;
 		c = mix(back_color, pale_color, disc);
 		c = mix(c, head_color, rim);
 	} else if (face == 5) {

@@ -27,7 +27,7 @@ const MM := 0.001
 ## de la cola (los de body_feather.gdshader) con sus barras; el pico [base, punta], la cera, el ojo [iris, oscuro], el
 ## anillo del ojo ("" sin anillo), la cara (body_plumage.gdshader) y el tipo de cabeza.
 const PLUMAGE := {
-	"aguila": { "back": "#33220F", "belly": "#3D2916", "c_head": "#B8853A", "tail": "#463829", "remex": "#18120D", "covert": "#4A321D",
+	"aguila": { "back": "#33220F", "belly": "#3D2916", "c_head": "#A07440", "tail": "#463829", "remex": "#18120D", "covert": "#4A321D",
 		"mark": "#140E09", "pale": "#C9A467", "belly_pat": 0, "covert_pat": 4, "remex_pat": 1, "remex_bars": 5.0, "tail_pat": 1, "tail_bars": 4.0,
 		"bill": ["#40444C", "#0E0F12"], "cere": "#E6B43A", "iris": ["#9A6524", "#3E230A"], "ring": "", "face": 0, "head": "aguila", "fingers": 1.0 },
 	"arpia": { "back": "#2A2A2D", "belly": "#E9E7E1", "c_head": "#A3A3A6", "tail": "#2C2C2F", "remex": "#1B1B1E", "covert": "#323235",
@@ -52,9 +52,9 @@ const PLUMAGE := {
 ## párpados [borde del de arriba y del de abajo cerrados (° desde arriba), lo que se abre cada uno (°)]: las aves cierran
 ## con el de abajo; los búhos, con el de arriba.
 const HEADS := {
-	"aguila": { "skull": [0.66, 0.5, 0.48], "brow": 1.0, "bill": [0.36, 0.25, 0.16, 1.15], "eye": [0.076, 0.16, 0.07, 0.32], "disc": 0.0, "neck": 0.72 },
-	"arpia": { "skull": [0.68, 0.56, 0.54], "brow": 0.6, "bill": [0.34, 0.26, 0.17, 1.2], "eye": [0.074, 0.17, 0.07, 0.4], "disc": 0.35, "neck": 0.78 },
-	"halcon": { "skull": [0.74, 0.62, 0.6], "brow": 0.45, "bill": [0.27, 0.26, 0.19, 1.3], "eye": [0.09, 0.18, 0.06, 0.34], "disc": 0.0, "neck": 0.72 },
+	"aguila": { "skull": [0.66, 0.5, 0.48], "brow": 1.0, "bill": [0.31, 0.25, 0.16, 1.1], "eye": [0.076, 0.16, 0.07, 0.32], "disc": 0.0, "neck": 0.72 },
+	"arpia": { "skull": [0.68, 0.56, 0.54], "brow": 0.6, "bill": [0.3, 0.26, 0.17, 1.15], "eye": [0.074, 0.17, 0.07, 0.4], "disc": 0.35, "neck": 0.78 },
+	"halcon": { "skull": [0.74, 0.62, 0.6], "brow": 0.45, "bill": [0.23, 0.25, 0.18, 1.15], "eye": [0.09, 0.18, 0.06, 0.34], "disc": 0.0, "neck": 0.72 },
 	"buho": { "skull": [0.78, 0.86, 0.82], "brow": 0.0, "bill": [0.17, 0.2, 0.14, 1.3], "eye": [0.11, 0.3, 0.1, 0.92], "disc": 1.0, "neck": 1.0,
 		"lids": [100.0, 104.0, 78.0, 12.0] },
 	"lechuza": { "skull": [0.8, 0.84, 0.76], "brow": 0.0, "bill": [0.2, 0.17, 0.11, 1.2], "eye": [0.08, 0.3, 0.1, 0.95], "disc": 1.0, "neck": 0.95,
@@ -96,7 +96,7 @@ static func materials(art: String, mobile: bool) -> Dictionary:
 			"breath_mm": L * 9.0 } },
 		"bill": { "shader": "skin", "params": { "mode": 0, "color_a": _c(String((pl.bill as Array)[0])), "color_b": _c(String((pl.bill as Array)[1])),
 			"rough": 0.48, "spec": 0.32, "tip_from": 0.45, "len_mm": L * float((hd.bill as Array)[0]) * float((CareAnatomy.DRAW.get(art, CareAnatomy.DRAW.aguila) as Dictionary).head_k) * 1000.0,
-			"relief_mm": 0.08, "detail": detail } },
+			"relief_mm": 0.02, "detail": detail } },
 		"cere": { "shader": "skin", "params": { "mode": 1, "color_a": _c(String(pl.cere)), "color_b": _c(String(pl.cere)).darkened(0.25), "rough": 0.5,
 			"spec": 0.35, "relief_mm": 0.1, "detail": detail } },
 		"ring": { "shader": "skin", "params": { "mode": 1, "color_a": _c(String(pl.ring if String(pl.ring) != "" else pl.cere)), "color_b": _c(String(pl.ring if String(pl.ring) != "" else pl.cere)).darkened(0.3),
@@ -616,7 +616,8 @@ static func _head(pl: Dictionary, hd: Dictionary, lay: Dictionary, rng: Rng, mob
 	var bdep := float(bl[1]) * H
 	var bwid := float(bl[2]) * H
 	var hook := float(bl[3])
-	var bx0 := lx * 0.42
+	# la base del pico, en la cara delantera del cráneo (más atrás, la cera quedaba dentro y el pico salía pegado a las plumas)
+	var bx0 := lx * (0.42 if owl else 0.5)
 	var by0 := -ly * 0.06
 	# el cráneo: de la nuca (−x) a la frente (+x); delante acaba con el alto y el ancho de la base del pico (los búhos,
 	# con la cara ancha del disco)
@@ -645,11 +646,22 @@ static func _head(pl: Dictionary, hd: Dictionary, lay: Dictionary, rng: Rng, mob
 	var e_pos := {}
 	for s: float in [1.0, -1.0]:
 		var ec := Vector3(ex, ey, s * (half_w * 0.97 - er * 0.95))
-		if owl:
-			ec = Vector3(ex, ey, s * lz * 0.24)
 		e_pos[s] = ec
 	var bumps: Array = []
 	var brow := float(hd.brow)
+	var spec := { "spine": csp, "up": Vector3.UP, "ring": ring, "top": BodyKit.profile(n, top_k), "bot": BodyKit.profile(n, bot_k),
+		"sr": BodyKit.profile(n, sd_k), "sl": BodyKit.profile(n, sd_k), "nt": 2.2, "nb": 2.1, "cap_start": true, "cap_end": true,
+		"cap_k": 0.22 if not owl else 0.25, "zone": 0.75, "s0": 0.0, "s1": float(lay.head_len) / float(lay.L), "flow": -1.0, "ao_under": 0.2 }
+	if owl:
+		# el disco facial: la cara plana y algo hundida alrededor de los ojos y del pico. Los ojos y el pico salen de esa cara,
+		# no de una medida fija del cráneo (con ella quedaban dentro y el búho no tenía cara)
+		bumps.append({ "c": Vector3(lx * 0.66, ly * 0.02, 0.0), "r": Vector3(lx * 0.24, ly * 0.4, lz * 0.4), "amt": -lx * 0.16, "dir": Vector3(-1.0, 0.0, 0.0) })
+		spec["bumps"] = bumps
+		var face: PackedVector3Array = (BodyKit.loft(spec).arrays as Array)[Mesh.ARRAY_VERTEX]
+		for s: float in [1.0, -1.0]:
+			var ez := s * lz * 0.23
+			e_pos[s] = Vector3(_face_x(face, ey, ez) - er * 0.45, ey, ez)
+		bx0 = _face_x(face, by0, 0.0) - blen * 0.42
 	for s: float in [-1.0, 1.0]:
 		var ec: Vector3 = e_pos[s]
 		bumps.append({ "c": ec + Vector3(0.0, 0.0, s * er * 0.9), "r": Vector3(er * 1.2, er * 1.0, er * 0.8), "amt": -er * 0.1 })
@@ -657,29 +669,24 @@ static func _head(pl: Dictionary, hd: Dictionary, lay: Dictionary, rng: Rng, mob
 			# la ceja (el hueso supraorbitario de las rapaces) que vuela sobre el ojo
 			bumps.append({ "c": ec + Vector3(-er * 0.05, er * 1.0, s * er * 0.55), "r": Vector3(er * 1.6, er * 0.5, er * 0.8), "amt": er * 0.45 * brow })
 		bumps.append({ "c": Vector3(ex - er * 0.8, -ly * 0.22, s * lz * 0.4), "r": Vector3(lx * 0.3, ly * 0.28, lz * 0.2), "amt": lz * 0.04 })
-	if owl:
-		# el disco facial: la cara plana y algo hundida alrededor de los ojos y del pico
-		bumps.append({ "c": Vector3(lx * 0.66, ly * 0.02, 0.0), "r": Vector3(lx * 0.24, ly * 0.4, lz * 0.4), "amt": -lx * 0.16, "dir": Vector3(-1.0, 0.0, 0.0) })
-	var skull := BodyKit.loft({ "spine": csp, "up": Vector3.UP, "ring": ring, "top": BodyKit.profile(n, top_k), "bot": BodyKit.profile(n, bot_k),
-		"sr": BodyKit.profile(n, sd_k), "sl": BodyKit.profile(n, sd_k), "nt": 2.2, "nb": 2.1, "cap_start": true, "cap_end": true,
-		"cap_k": 0.45 if not owl else 0.25, "bumps": bumps, "zone": 0.75, "s0": 0.0, "s1": float(lay.head_len) / float(lay.L),
-		"flow": -1.0, "ao_under": 0.2 })
+	spec["bumps"] = bumps
+	var skull := BodyKit.loft(spec)
 	parts["Cabeza"] = { "arrays": skull.arrays, "mat": "plumage_head", "node": "head" }
 	# el pico: la mandíbula de arriba, alta en la base, con el culmen en arco y el gancho que baja; la de abajo, más corta y
 	# más estrecha (la de arriba la monta por los lados)
 	var up_pts := PackedVector3Array([
 		Vector3(bx0 - blen * 0.06, by0 + bdep * 0.06, 0.0), Vector3(bx0 + blen * 0.3, by0 + bdep * 0.02, 0.0),
-		Vector3(bx0 + blen * 0.6, by0 - bdep * 0.1 * hook, 0.0), Vector3(bx0 + blen * 0.84, by0 - bdep * 0.4 * hook, 0.0),
-		Vector3(bx0 + blen * 0.93, by0 - bdep * 0.78 * hook, 0.0), Vector3(bx0 + blen * 0.9, by0 - bdep * 1.02 * hook, 0.0),
+		Vector3(bx0 + blen * 0.6, by0 - bdep * 0.07 * hook, 0.0), Vector3(bx0 + blen * 0.85, by0 - bdep * 0.3 * hook, 0.0),
+		Vector3(bx0 + blen * 0.95, by0 - bdep * 0.58 * hook, 0.0), Vector3(bx0 + blen * 0.93, by0 - bdep * 0.82 * hook, 0.0),
 	])
 	var nb := 16 if mobile else 30
 	var usp := BodyKit.spine(up_pts, nb)
-	var u_top := BodyKit.profile(nb, [[0.0, bdep * 0.52], [0.35, bdep * 0.45], [0.65, bdep * 0.33], [0.85, bdep * 0.2], [1.0, bdep * 0.03]])
-	var u_bot := BodyKit.profile(nb, [[0.0, bdep * 0.46], [0.35, bdep * 0.36], [0.65, bdep * 0.22], [0.85, bdep * 0.12], [1.0, bdep * 0.02]])
-	var u_sd := BodyKit.profile(nb, [[0.0, bwid * 0.5], [0.4, bwid * 0.42], [0.7, bwid * 0.3], [0.9, bwid * 0.15], [1.0, bwid * 0.02]])
+	var u_top := BodyKit.profile(nb, [[0.0, bdep * 0.54], [0.35, bdep * 0.47], [0.6, bdep * 0.35], [0.8, bdep * 0.19], [0.93, bdep * 0.08], [1.0, bdep * 0.02]])
+	var u_bot := BodyKit.profile(nb, [[0.0, bdep * 0.42], [0.35, bdep * 0.34], [0.6, bdep * 0.24], [0.8, bdep * 0.12], [0.93, bdep * 0.05], [1.0, bdep * 0.015]])
+	var u_sd := BodyKit.profile(nb, [[0.0, bwid * 0.56], [0.4, bwid * 0.44], [0.65, bwid * 0.31], [0.85, bwid * 0.15], [1.0, bwid * 0.015]])
 	var upper := BodyKit.loft({ "spine": usp, "up": Vector3.UP, "ring": ring / 2 + 8, "top": u_top, "bot": u_bot, "sr": u_sd, "sl": u_sd,
 		"nt": 2.4, "nb": 2.8, "cap_start": true, "cap_end": true, "cap_k": 0.25, "zone": 0.0, "flow": 1.0 })
-	var lo_pts := PackedVector3Array([Vector3(bx0 - blen * 0.04, by0 - bdep * 0.32, 0.0), Vector3(bx0 + blen * 0.28, by0 - bdep * 0.38, 0.0), Vector3(bx0 + blen * 0.55, by0 - bdep * 0.42, 0.0)])
+	var lo_pts := PackedVector3Array([Vector3(bx0 - blen * 0.04, by0 - bdep * 0.32, 0.0), Vector3(bx0 + blen * 0.28, by0 - bdep * 0.38, 0.0), Vector3(bx0 + blen * 0.55, by0 - bdep * 0.38, 0.0)])
 	var lsp := BodyKit.spine(lo_pts, nb / 2 + 4)
 	var nl := lsp.size()
 	var l_top := BodyKit.profile(nl, [[0.0, bdep * 0.2], [1.0, bdep * 0.06]])
@@ -705,24 +712,30 @@ static func _head(pl: Dictionary, hd: Dictionary, lay: Dictionary, rng: Rng, mob
 	else:
 		parts["Pico"] = { "arrays": BodyKit.merge([upper.arrays, lower.arrays]), "mat": "bill", "node": "head" }
 	# la cera (la piel de la base del pico) con las narinas, y la comisura fina que sigue hacia atrás bajo el ojo
-	var c_len := blen * (0.26 if not owl else 0.3)
+	var c_len := blen * (0.36 if not owl else 0.3)
 	var ce_pts := PackedVector3Array([Vector3(bx0 - blen * 0.08, by0 + bdep * 0.1, 0.0), Vector3(bx0 + c_len * 0.5, by0 + bdep * 0.07, 0.0), Vector3(bx0 + c_len, by0 + bdep * 0.03, 0.0)])
 	var cesp := BodyKit.spine(ce_pts, 10)
 	var cn := cesp.size()
-	var c_top := BodyKit.profile(cn, [[0.0, bdep * 0.66], [1.0, bdep * 0.54]])
-	var c_bot := BodyKit.profile(cn, [[0.0, bdep * 0.26], [1.0, bdep * 0.14]])
-	var c_sd := BodyKit.profile(cn, [[0.0, bwid * 0.66], [1.0, bwid * 0.56]])
+	var c_top := BodyKit.profile(cn, [[0.0, bdep * 0.68], [1.0, bdep * 0.53]])
+	var c_bot := BodyKit.profile(cn, [[0.0, bdep * 0.4], [1.0, bdep * 0.26]])
+	var c_sd := BodyKit.profile(cn, [[0.0, bwid * 0.74], [1.0, bwid * 0.54]])
 	var nostril: Array = []
 	for s: float in [-1.0, 1.0]:
 		nostril.append({ "c": Vector3(bx0 + c_len * 0.6, by0 + bdep * 0.28, s * bwid * 0.48), "r": Vector3(c_len * 0.16, bdep * 0.07, bwid * 0.18), "amt": -bwid * 0.1 })
 	var cere := BodyKit.loft({ "spine": cesp, "up": Vector3.UP, "ring": ring / 2 + 4, "top": c_top, "bot": c_bot, "sr": c_sd, "sl": c_sd,
 		"nt": 2.4, "nb": 1.6, "cap_start": true, "cap_end": false, "bumps": nostril, "zone": 0.0, "flow": 1.0 })
 	var gape: Array = [cere.arrays]
-	for s: float in [-1.0, 1.0]:
+	# (a los búhos se la tapan las plumas del disco)
+	for s: float in ([-1.0, 1.0] if not owl else []):
 		var ec: Vector3 = e_pos[s]
-		var g_pts := PackedVector3Array([Vector3(bx0 + blen * 0.04, by0 - bdep * 0.34, s * bwid * 0.4), Vector3(bx0 - blen * 0.22, by0 - bdep * 0.36, s * lz * 0.3), Vector3(ec.x - er * 0.4, ec.y - er * 1.25, s * (absf(ec.z) + er * 0.2))])
+		# sobre la piel de la cara, para que no salga de ella como un colmillo
+		var g_pts := PackedVector3Array([Vector3(bx0 + blen * 0.05, by0 - bdep * 0.32, s * bwid * 0.48)])
+		for g: float in [0.0, 0.5, 1.0]:
+			var g_fi := lerpf(float(skull.i1), lerpf(float(skull.i0), float(skull.i1), u_eye), g)
+			var g_a := BodyKit.angle_at_y(skull, g_fi, lerpf(by0 - bdep * 0.36, minf(ec.y - er * 1.5, by0 - bdep * 0.36), g), 0.05, 0.45)
+			g_pts.append((BodyKit.surface_point(skull, g_fi, g_a if s > 0.0 else 1.0 - g_a) as Array)[0])
 		var gsp := BodyKit.spine(g_pts, 10)
-		var gr := BodyKit.profile(gsp.size(), [[0.0, bdep * 0.045], [1.0, bdep * 0.018]])
+		var gr := BodyKit.profile(gsp.size(), [[0.0, bdep * 0.06], [0.6, bdep * 0.045], [1.0, bdep * 0.015]])
 		gape.append((BodyKit.loft({ "spine": gsp, "up": Vector3.UP, "ring": 8, "top": gr, "bot": gr, "sr": gr, "sl": gr, "zone": 0.0 }) as Dictionary).arrays)
 	parts["Cera"] = { "arrays": BodyKit.merge(gape), "mat": "cere", "node": "head" }
 	# los ojos (el globo y sus párpados): cada uno en su nodo, mirando de lado y algo al frente
@@ -753,17 +766,31 @@ static func _head(pl: Dictionary, hd: Dictionary, lay: Dictionary, rng: Rng, mob
 			var ring_pts := PackedVector3Array()
 			for k in 25:
 				var ang := float(k) / 24.0 * TAU
-				ring_pts.append(exf * (Vector3(cos(ang) * 1.02, sin(ang) * 1.02, 0.42) * er))
-			var rr := BodyKit.filled(ring_pts.size(), er * 0.14)
+				ring_pts.append(exf * (Vector3(cos(ang) * 1.06, sin(ang) * 1.06, 0.52) * er))
+			var rr := BodyKit.filled(ring_pts.size(), er * 0.2)
 			parts["Anillo_" + tag] = { "arrays": (BodyKit.loft({ "spine": ring_pts, "up": exf.basis.z, "ring": 8, "top": rr, "bot": rr, "sr": rr, "sl": rr, "cap_start": false, "cap_end": false }) as Dictionary).arrays, "mat": "ring", "node": "head" }
 	# las plumas de la cabeza (tarjetas): las pequeñas por todo el cráneo y las de cada especie
 	var hc: Array = []
 	if not mobile:
-		_head_cards(hc, skull, pl, hd, Vector3(lx, ly, lz), e_pos, er, bx0 - blen * 0.1, rng)
+		_head_cards(hc, skull, pl, hd, Vector3(lx, ly, lz), e_pos, er, bx0 - blen * 0.1 if not owl else lx * 0.42 - blen * 0.1, rng)
 	_head_feathers(hc, pl, hd, lx, ly, lz, rng, mobile)
 	if not hc.is_empty():
 		parts["PlumasCabeza"] = { "arrays": BodyKit.cards(hc), "mat": "feather", "node": "head" }
 	return { "parts": parts, "nodes": nodes, "eyes": eyes, "jaw": jaw, "nict": nict }
+
+
+## Dónde queda la cara (x, m) a la altura y y al lado z: el punto más adelantado del cráneo cerca de ahí.
+static func _face_x(face: PackedVector3Array, y: float, z: float) -> float:
+	var best := INF
+	var x := 0.0
+	for v in face:
+		if v.x <= 0.0:
+			continue
+		var d := Vector2(v.y - y, v.z - z).length_squared()
+		if d < best:
+			best = d
+			x = v.x
+	return x
 
 
 ## Lo que gira la membrana nictitante recogida (rad, sobre la vertical del ojo): detrás del globo, dentro de la cabeza.
@@ -862,7 +889,7 @@ static func _face_color(face: int, q: Vector3, pl: Dictionary) -> Color:
 	var az := absf(q.z)
 	match face:
 		0:
-			var nape := smoothstep(0.15, 0.45, q.y + (0.2 - q.x) * 0.6) * (1.0 - smoothstep(0.55, 0.75, q.x))
+			var nape := smoothstep(0.0, 0.6, q.y + (0.2 - q.x) * 0.6) * (1.0 - smoothstep(0.4, 0.75, q.x))
 			return back.lerp(headc, nape)
 		1:
 			var c := headc.lerp(headc * 0.62, smoothstep(0.55, 0.85, q.y) * (1.0 - smoothstep(0.1, 0.4, q.x)))
@@ -872,15 +899,17 @@ static func _face_color(face: int, q: Vector3, pl: Dictionary) -> Color:
 			var malar := (1.0 - smoothstep(0.08, 0.16, absf(q.x - 0.3 + (q.y + 0.1) * 0.25))) * smoothstep(-0.65, -0.45, q.y) * (1.0 if az > 0.35 else 0.0)
 			return pale.lerp(mark, clampf(hood + malar, 0.0, 1.0))
 		3:
-			var disc_r := Vector2((q.x - 0.45) * 1.1, q.y * 0.95).length()
-			var disc := (1.0 - smoothstep(0.62, 0.7, disc_r)) * (1.0 if q.x > 0.0 else 0.0)
+			var disc_r := Vector2(az * 0.98, q.y * 0.95).length()
+			var front := smoothstep(0.25, 0.45, q.x)
+			var disc := (1.0 - smoothstep(0.7, 0.78, disc_r)) * front
 			var c := back.lerp(headc, disc)
-			return c.lerp(mark, (1.0 - smoothstep(0.03, 0.08, absf(disc_r - 0.68))) * (1.0 if q.x > 0.15 else 0.0) * 0.9)
+			return c.lerp(mark, (1.0 - smoothstep(0.03, 0.08, absf(disc_r - 0.77))) * front * 0.9)
 		4:
-			var heart := Vector2((q.x - 0.5) * 1.15, q.y * 0.9 + 0.08 - az * 0.15).length()
-			var disc := (1.0 - smoothstep(0.6, 0.66, heart)) * (1.0 if q.x > 0.05 else 0.0)
+			var heart := Vector2(az * 0.95, q.y * 0.95 + 0.14 - az * 0.3).length()
+			var front := smoothstep(0.25, 0.45, q.x)
+			var disc := (1.0 - smoothstep(0.68, 0.74, heart)) * front
 			var c := back.lerp(pale, disc)
-			return c.lerp(headc, (1.0 - smoothstep(0.02, 0.06, absf(heart - 0.64))) * (1.0 if q.x > 0.1 else 0.0))
+			return c.lerp(headc, (1.0 - smoothstep(0.02, 0.07, absf(heart - 0.74))) * front)
 		5:
 			return pale.lerp(headc, 0.35)
 	return back
@@ -902,8 +931,8 @@ static func _head_feathers(out: Array, pl: Dictionary, hd: Dictionary, lx: float
 		var p := Vector3(-lx * (0.15 + 0.3 * rng.next()), ly * 0.5 * cos(a) * 0.95, lz * 0.5 * sin(a) * 0.95)
 		var nn := Vector3(0.0, cos(a), sin(a)).normalized()
 		var fl := lx * (0.42 if htype == "aguila" else 0.3)
-		out.append({ "p": p, "axis": Vector3(-1.0, -0.1, 0.0), "nrm": nn, "len": fl * (0.8 + 0.4 * rng.next()), "wid": fl * (0.3 if htype == "aguila" else 0.55),
-			"bend": 0.3, "lift": 0.2, "cup": 0.1, "twist": 0.0, "col": (headc if htype in ["aguila", "arpia"] else back) * (0.9 + 0.2 * rng.next()),
+		out.append({ "p": p, "axis": Vector3(-1.0, -0.12 if cos(a) > 0.0 else 0.0, 0.0), "nrm": nn, "len": fl * (0.8 + 0.4 * rng.next()), "wid": fl * (0.3 if htype == "aguila" else 0.55),
+			"bend": 0.14, "lift": 0.03, "cup": 0.14, "twist": 0.0, "col": (headc if htype in ["aguila", "arpia"] else back) * (0.9 + 0.2 * rng.next()),
 			"kind": 5 if htype == "aguila" else 0, "pattern": 0, "param": 0.0, "seed": rng.next(), "breath": 0.0, "shade": 0.95, "segs": 2, "lat": 1 })
 	if htype == "arpia":
 		# la doble cresta: dos abanicos de plumas largas grises en la coronilla

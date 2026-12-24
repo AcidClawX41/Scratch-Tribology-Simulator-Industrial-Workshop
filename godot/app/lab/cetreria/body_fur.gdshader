@@ -88,7 +88,7 @@ float tiger_body(float s, float d, float side) {
 	float f = fract(p) - 0.5;
 	float seed = i * 1.37 + side * 57.0;
 	// hasta dónde baja cada raya (0 el lomo, 1 la tripa) y su ancho; alguna se parte en dos
-	float L = mix(0.5, 0.82, hash12(vec2(seed, 1.0)));
+	float L = mix(0.56, 0.86, hash12(vec2(seed, 1.0)));
 	float w = mix(0.13, 0.27, hash12(vec2(seed, 2.0)));
 	float fork = step(0.78, hash12(vec2(seed, 3.0)));
 	float fd = max(d - L * 0.5, 0.0);
@@ -96,8 +96,16 @@ float tiger_body(float s, float d, float side) {
 	float taper = 1.0 - smoothstep(0.0, L, d);
 	float hw = w * pow(max(taper, 0.0), 0.5) * (1.0 + 0.35 * (1.0 - smoothstep(0.0, 0.15, d)));
 	hw += (vnoise(vec2(s * 160.0, d * 9.0)) - 0.5) * 0.035;
-	float m = 1.0 - smoothstep(hw * 0.8, hw, abs(f));
+	// más allá de donde acaba la raya, el borde irregular daba un ancho negativo (y manchas negras en el costado)
+	hw = max(hw * step(d, L), 1e-4);
+	float m = (1.0 - smoothstep(hw * 0.8, hw, abs(f))) * step(1e-3, hw);
 	m *= 1.0 - smoothstep(0.78, 0.9, d);
+	// entre raya y raya, en el costado, otra corta y fina que no llega ni al lomo ni a la tripa
+	float f2 = fract(p + 0.5) - 0.5;
+	float i2 = floor(p + 0.5) * 2.11 + side * 31.0;
+	float c2 = mix(0.42, 0.6, hash12(vec2(i2, 5.0)));
+	float w2 = 0.12 * (1.0 - smoothstep(0.0, mix(0.12, 0.24, hash12(vec2(i2, 6.0))), abs(d - c2))) * step(0.3, hash12(vec2(i2, 7.0)));
+	m = max(m, (1.0 - smoothstep(w2 * 0.75, w2 + 1e-4, abs(f2))) * step(0.01, w2));
 	// la cola: anillos completos que se ensanchan, y la punta negra
 	float tail = smoothstep(tail_from - 0.01, tail_from + 0.03, s);
 	float pt = s * stripe_n * 0.62 + 0.25 * sin(d * 6.2832);
@@ -126,7 +134,9 @@ vec2 tiger_head(vec3 q) {
 	float white = 0.0;
 	// las almohadillas de los bigotes y el labio de arriba: delante del escalón, los lados del hocico (el caballete, naranja)
 	float muzzle = smoothstep(sx - 0.02, sx + 0.14, q.x);
-	white = max(white, muzzle * (1.0 - smoothstep(0.12, 0.3, q.y + 0.35 * (0.4 - az))));
+	// el blanco no acaba a plomo: junto al labio llega más atrás, y arriba solo a la almohadilla
+	float pad = smoothstep(sx - 0.12, sx + 0.16, q.x - 0.42 * (q.y - ly));
+	white = max(white, pad * (1.0 - smoothstep(0.0, 0.2, q.y + 0.35 * (0.4 - az))));
 	// la barbilla y el labio de abajo, bajo la línea de la boca; la garganta, abajo del todo
 	white = max(white, (1.0 - smoothstep(ly - 0.14, ly - 0.03, q.y)) * smoothstep(cx - 0.4, cx - 0.12, q.x));
 	white = max(white, 1.0 - smoothstep(-0.78, -0.6, q.y));
