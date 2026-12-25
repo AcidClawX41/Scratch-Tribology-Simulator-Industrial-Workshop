@@ -80,6 +80,10 @@ func _think(dt: float) -> void:
 		if not g.repair_todo(i).is_empty() and bad > worst - 1.4:
 			worst = bad + 1.4
 			goal = i
+	if goal < 0:
+		var up := g.offer(pos)
+		if up.get("kind", "") == "marco" and g.points > int(up.price) * 3:
+			g.buy(up)
 	if goal >= 0:
 		var q: Vector3 = (M.WINDOWS[goal].p as Vector3) - (M.WINDOWS[goal].out as Vector3) * 1.2
 		if pos.distance_to(q) < 0.5 or g.window_near(pos) == goal:
@@ -103,7 +107,7 @@ func _shoot(e: RefCounted) -> void:
 		if g.can_reload():
 			_rel = g.reload_s()
 		elif g.weapons.size() > 1:
-			g.hand = 1 - g.hand
+			g.hand = (g.hand + 1) % g.weapons.size()
 		else:
 			# sin balas: a cuchillo
 			if e.pos.distance_to(pos) < D.KNIFE.reach:
@@ -130,9 +134,9 @@ func _shop(dt: float) -> bool:
 		if not g.rooms.has(b.room):
 			continue
 		var o := g._offer_buy(i)
-		if bool(o.done) or g.points < int(o.price) + 200:
+		if bool(o.done) or o.has("off") or g.points < int(o.price) + 200:
 			continue
-		var useful: bool = b.kind in ["tabla", "mejora", "banco"] or (b.kind == "arma" and (b.id == w.id and int(w.reserve) < int(D.WEAPONS[w.id].reserve) / 3
+		var useful: bool = b.kind in ["tabla", "mejora", "banco", "luz", "prensa"] or (b.kind == "arma" and (b.id == w.id and int(w.reserve) < int(D.WEAPONS[w.id].reserve) / 3
 			or (g.has_weapon(b.id) < 0 and D.WEAPONS[b.id].price > 1000 and D.WEAPONS[b.id].price > D.WEAPONS[w.id].price)))
 		if useful:
 			want = b.id

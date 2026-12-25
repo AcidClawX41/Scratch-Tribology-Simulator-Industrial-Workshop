@@ -3,6 +3,7 @@
 extends Node3D
 
 const D = preload("res://core/siege/siege_data.gd")
+const Shop = preload("res://core/siege/siege_shop.gd")
 const Gun = preload("res://app/siege/siege_gun.gd")
 const ARMS := preload("res://app/siege/armas/brazos.glb")
 
@@ -10,6 +11,7 @@ const ARMS := preload("res://app/siege/armas/brazos.glb")
 const HOLD := {
 	"colt": [Vector3(0.105, -0.155, -0.36), -0.33], "revolver": [Vector3(0.105, -0.15, -0.35), -0.33], "recortada": [Vector3(0.13, -0.17, -0.27), -0.22],
 	"cerrojo": [Vector3(0.13, -0.17, -0.25), -0.2], "subfusil": [Vector3(0.125, -0.165, -0.26), -0.2], "bombeo": [Vector3(0.13, -0.17, -0.25), -0.21],
+	"lanzadiscos": [Vector3(0.14, -0.2, -0.3), -0.24],
 	"asalto": [Vector3(0.135, -0.195, -0.3), -0.22] }
 const SHOULDER := Vector3(0.19, -0.24, 0.06)
 
@@ -30,6 +32,9 @@ var _slide := 0.0
 var _pump := 0.0
 var _pump_s := 0.0
 var _bob := 0.0
+var _lvl := 0
+var _idle := 0.0
+var _gum: MeshInstance3D
 var _sway := Vector2.ZERO
 var _parts := {}
 var _rest := {}
@@ -56,7 +61,13 @@ func _init() -> void:
 	_hammer = _make_hammer()
 	_nade = MeshInstance3D.new()
 	_nade.mesh = (preload("res://app/siege/siege_props.gd")).glb("granada", 1.0)
-	for n: Node3D in [_knife, _hammer, _nade]:
+	_gum = MeshInstance3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = 0.014
+	ball.height = 0.028
+	_gum.mesh = ball
+	_gum.material_override = Gun.Fit.paint(Color("#ff6f91"), 0.0, 0.25, 0.4)
+	for n: Node3D in [_knife, _hammer, _nade, _gum]:
 		n.visible = false
 		add_child(n)
 
@@ -142,6 +153,7 @@ func set_gun(id: String) -> void:
 	if gun != null:
 		gun.queue_free()
 	gun_id = id
+	_lvl = 0
 	gun = Gun.make(id)
 	for mi: MeshInstance3D in gun.find_children("*", "MeshInstance3D", true, false):
 		_near(mi)
@@ -155,6 +167,23 @@ func set_gun(id: String) -> void:
 			_rest[p] = n.transform
 	_pump = 0.0
 	_slide = 0.0
+
+
+## Lo reforjada que está: el metal toma el tono de su material.
+func set_level(lvl: int) -> void:
+	if lvl == _lvl:
+		return
+	_lvl = lvl
+	var glow := StandardMaterial3D.new()
+	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	glow.albedo_color = Color(Color(String(Shop.FORGE[lvl].get("col", "#000000"))), 0.3 + 0.08 * float(lvl))
+	glow.metallic = 1.0
+	glow.roughness = 0.18
+	glow.use_z_clip_scale = true
+	glow.z_clip_scale = 0.35
+	for mi: MeshInstance3D in gun.find_children("*", "MeshInstance3D", true, false):
+		mi.material_overlay = glow if lvl > 0 else null
 
 
 func shot(kick: float) -> void:
@@ -201,6 +230,9 @@ func update(dt: float, speed: float, look: Vector2, want_ads: bool, sprint: bool
 	var p: Vector3 = (h[0] as Vector3).lerp(Vector3(0, -float(info.eye), h[1]), a)
 	var move := clampf(speed / 3.6, 0.0, 1.5) * (1.0 - 0.85 * a)
 	p += Vector3(sin(_bob) * 0.011, -absf(cos(_bob)) * 0.012, 0) * move
+	# en reposo respira, y al andar de lado el arma se vence un poco
+	_idle += dt
+	p += Vector3(sin(_idle * 0.9) * 0.0022, sin(_idle * 1.7) * 0.0032, 0) * (1.0 - 0.8 * a)
 	p += Vector3(-_sway.x, _sway.y, 0) * 0.006 * (1.0 - 0.7 * a)
 	p.z += _kick * 0.05
 	p.y += _kick * 0.008
@@ -222,6 +254,7 @@ func update(dt: float, speed: float, look: Vector2, want_ads: bool, sprint: bool
 	_knife.visible = false
 	_hammer.visible = false
 	_nade.visible = false
+	_gum.visible = false
 	match busy:
 		"cambio":
 			var d := _bump(k, 0.0, 0.35, 0.45, 1.0)
@@ -231,7 +264,7 @@ func update(dt: float, speed: float, look: Vector2, want_ads: bool, sprint: bool
 			var d := _bump(k, 0.0, 0.16, 0.86, 1.0)
 			p += Vector3(-0.03, 0.02, 0.03) * d
 			r += Vector3(0.28, 0.12, -0.42) * d
-			if gun_id in ["colt", "asalto", "subfusil"]:
+			if gun_id in ["colt", "asalto", "subfusil", "lanzadiscos"]:
 				# la izquierda saca el cargador, baja a por otro y lo mete
 				var out := smoothstep(0.18, 0.3, k) * (1.0 - smoothstep(0.55, 0.7, k))
 				var dir := Vector3(-0.5, 0, 0) if gun_id == "subfusil" else Vector3(0, -1, 0.12)
@@ -274,6 +307,22 @@ func update(dt: float, speed: float, look: Vector2, want_ads: bool, sprint: bool
 			var s := smoothstep(0.35, 0.6, k)
 			_nade.visible = k < 0.55
 			left_to = Transform3D(_hand_basis(false, Vector3(0.1, 0.8 - 1.2 * s, -0.8), Vector3(0.5, -0.2 - 0.6 * s, -0.8)), Vector3(-0.22, 0.02, -0.12).lerp(Vector3(-0.1, 0.0, -0.5), s))
+		"boton":
+			# la izquierda va al frente y pulsa
+			var d := _bump(k, 0.0, 0.3, 0.6, 1.0)
+			p += Vector3(0.05, -0.08, 0.05) * d
+			r.x -= 0.25 * d
+			left_k = d
+			left_to = Transform3D(_hand_basis(false, Vector3(0.12, 0.25, -1), Vector3(0.2, -1, 0)), Vector3(-0.14, -0.1, -0.34 - 0.1 * _bump(k, 0.25, 0.45, 0.5, 0.7)))
+		"chicle":
+			# del bolsillo a la boca
+			var d := _bump(k, 0.0, 0.25, 0.75, 1.0)
+			p += Vector3(0.05, -0.1, 0.05) * d
+			r.x -= 0.3 * d
+			left_k = d
+			var s := smoothstep(0.2, 0.6, k)
+			_gum.visible = k < 0.66
+			left_to = Transform3D(_hand_basis(false, Vector3(0.5, 0.75 * s, -0.8 + 0.9 * s), Vector3(0.5, -0.4, 0.6)), Vector3(-0.24, -0.24, -0.26).lerp(Vector3(-0.06, -0.09, -0.15), s))
 		"tabla":
 			# clavar: el martillo en la izquierda, tres golpes por tabla
 			_hammer.visible = true
@@ -313,7 +362,7 @@ func update(dt: float, speed: float, look: Vector2, want_ads: bool, sprint: bool
 	_fingers("R", 1.0, 0.5 if right_free < 0.5 else 0.9)
 	_fingers("L", 0.85 if left_k < 0.5 and not bool(info.get("two", false)) else 1.0, 1.0)
 	var palm := lt * Transform3D(Basis.IDENTITY, Vector3(0.085, 0.03, 0.0))
-	for n: Node3D in [_knife, _hammer, _nade]:
+	for n: Node3D in [_knife, _hammer, _nade, _gum]:
 		# el mango cruza la palma: su eje, el del pulgar (−z de la mano izquierda)
 		n.transform = palm * Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0)), Vector3.ZERO)
 

@@ -1,5 +1,5 @@
 ## Capturas del modo asedio jugando solo: un soldado de prueba dispara, refuerza y compra. No sale en la app.
-## --t=segundos que se adelantan sin dibujar  --round=n  --pose=x,y,z,yaw,pitch  --gun=asalto  --mat=n  --page=fieras  --touch
+## --t=segundos que se adelantan sin dibujar  --round=n  --pose=x,y,z,yaw,pitch  --gun=asalto  --mat=n  --page=fieras  --touch  --power=2
 extends Control
 
 const Section = preload("res://app/siege/siege_section.gd")
@@ -58,6 +58,36 @@ func _ready() -> void:
 			g.spawn(id, int(arg.get("tier", "0")), int(arg.get("win", "0")) + i)
 			i += 1
 	g.points = int(arg.get("pts", "500"))
+	if arg.has("power"):  # con corriente, y con --power=2 las trampas en marcha
+		g.extra.power = true
+		sec.play.world.set_power(true, true)
+		if arg.power == "2":
+			for id: String in D.TRAPS:
+				g.extra.start(id)
+	if arg.has("frame"):  # --frame=4: todas las ventanas con ese marco
+		for i in g.shop.frames.size():
+			g.shop.frames[i] = int(arg.frame)
+			sec.play.world.windows[i].set_frame(int(arg.frame))
+	if arg.has("forge"):
+		g.weapon().forged = int(arg.forge)
+		g.weapon().fx = "incendiaria"
+	if arg.has("gum"):
+		g.shop.gum = arg.gum
+	if arg.has("perks"):
+		for id: String in D.PERKS:
+			g.give_perk(id)
+	if arg.has("scars"):  # --scars=tigre,3: cada tablón, con varios zarpazos de esa garra
+		_scars(String(arg.scars).split(","))
+	if arg.has("smash"):  # --smash=0: revienta los tablones de arriba de esa ventana, cada uno a su manera
+		var w := int(arg.smash)
+		var e: RefCounted = g.spawn("oso", 0, w)
+		var how := ["partido", "arrancado", "estallado"]
+		for b in range(1, 6):
+			var was: Dictionary = g.windows[w][b].duplicate(true)
+			was.hp = 0.0
+			g.windows[w][b].hp = 0.0
+			sec.play._on({ "k": "zarpazo", "e": e, "w": w, "b": b, "mat": was.mat, "broken": true, "was": was, "fall": "estallado" if D.board(was.mat).grit in ["vidrio", "piedra"] else how[b % 2],
+				"mark": { "x": 0.0, "part": 0.3, "through": false, "how": "aranazo", "mark": "surco" } })
 	_pose()
 	t0 = Time.get_ticks_msec()
 	var steps := int(float(arg.get("t", "0")) * 30.0)
@@ -65,6 +95,23 @@ func _ready() -> void:
 		_think()
 		sec.play.tick(1.0 / 30.0)
 	print("adelantar: ", Time.get_ticks_msec() - t0, " ms para ", steps, " pasos; ronda ", g.round_n, " fieras ", g.enemies.size(), " puntos ", g.points)
+
+
+## Cada ventana, de un material, con zarpazos de verdad de una fiera.
+func _scars(q: PackedStringArray) -> void:
+	var g := sec.play.game
+	for w in g.windows.size():
+		var e: RefCounted = g.spawn(q[0], int(q[1]), w)
+		for b in g.windows[w].size():
+			g.windows[w][b].mat = int(arg.mats.split(",")[b]) if arg.has("mats") else (w + b) % D.BOARDS.size()
+			for i in int(q[2]) if q.size() > 2 else 3:
+				if float(g.windows[w][b].hp) > 0.3:
+					e.aim_board = b
+					e.atk = e.spec.attacks[i % (e.spec.attacks as Array).size()]
+					g.claw_board(e)
+		sec.play.world.windows[w].sync(g.windows[w], w)
+	g.enemies.clear()
+	g.take_events()
 
 
 func _pose() -> void:

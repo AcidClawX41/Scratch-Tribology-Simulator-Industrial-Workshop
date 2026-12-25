@@ -8,6 +8,7 @@ uniform float scale = 0.45;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float metal = 0.0;
 uniform float grime = 0.5;
+uniform float wet = 0.0; // a la intemperie: charcos y gotas en lo que mira arriba
 
 varying vec3 wp;
 varying vec3 wn;
@@ -54,5 +55,17 @@ void fragment() {
 	ROUGHNESS = clamp(n.b * mix(1.0, 0.8 + 0.35 * g, grime), 0.05, 1.0);
 	METALLIC = metal;
 	vec2 q = (n.rg * 2.0 - 1.0) * 1.1;
+	if (wet > 0.0) {
+		float pool = smoothstep(0.52, 0.66, noise(uv * 0.55 + 3.7)) * step(0.7, wn.y) * wet;
+		ALBEDO *= mix(1.0, 0.62, wet) * mix(1.0, 0.45, pool);
+		ROUGHNESS = mix(mix(ROUGHNESS, 0.45, wet * 0.7), 0.06, pool);
+		q *= 1.0 - pool;
+		// una gota por celda: el aro que se abre
+		vec2 id = floor(uv * 3.0);
+		vec2 f = fract(uv * 3.0) - 0.5 - (vec2(hash(id), hash(id + 7.0)) - 0.5) * 0.5;
+		float age = fract(TIME * 1.3 + hash(id + 3.0));
+		float d = length(f);
+		q += f / max(d, 0.01) * sin((d - age * 0.45) * 70.0) * smoothstep(0.07, 0.0, abs(d - age * 0.45)) * (1.0 - age) * 0.5 * step(0.7, wn.y) * wet;
+	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(wn + t * q.x + b * q.y), 0.0)).xyz);
 }

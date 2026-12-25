@@ -25,6 +25,13 @@ var _piv := {}
 var _side := 1.0
 var _speed := 0.0
 var _hurt := 0.0
+var _hurt_side := 0.0  # de qué lado le han dado: −1…1
+var limp := 0.0  # 0…1: cojea
+var turn := 0.0  # rad/s que gira, para inclinarse
+var roar := 0.0  # 0…1: se planta y ruge
+var look := 0.0  # rad: hacia dónde gira la cabeza
+var vault := -1.0  # 0…1: cruzando la ventana
+var style := 0  # de qué manera cae
 
 
 func _init(animal: RefCounted, flying: bool, seed_n: int) -> void:
@@ -33,10 +40,12 @@ func _init(animal: RefCounted, flying: bool, seed_n: int) -> void:
 	air = flying
 	_side = 1.0 if seed_n % 2 == 0 else -1.0
 	phase = fmod(float(seed_n) * 0.37, 1.0)
+	style = seed_n % 3
 
 
-func hit() -> void:
+func hit(side := 0.0) -> void:
 	_hurt = 1.0
+	_hurt_side = side
 
 
 static func _ease(x: float) -> float:
@@ -97,6 +106,20 @@ func _fly(dt: float, t: float, pose: Dictionary, atk: String, w: float, h: float
 	var grab := 0.0
 	var spread := 0.35
 	var drop := 0.0
+	var slap := 0.0
+	var lift_w := 0.0
+	if vault >= 0.0:
+		# por el hueco: alas recogidas y pies por delante
+		var v := sin(PI * clampf(vault, 0.0, 1.0))
+		drop = 0.8 * v
+		feet = 0.8 * v
+		amp *= 1.0 - 0.6 * v
+	if roar > 0.0:
+		lean -= 0.5 * roar
+		feet = maxf(feet, 0.7 * roar)
+		spread = 1.0
+		root_off.y += 0.12 * roar
+		_add("cabeza", Vector3(0.25 * sin(t * 19.0) * roar, 0, 0.3 * roar))
 	match atk:
 		"talon":
 			# frena erguida, sube los pies y baja rasgando
@@ -119,6 +142,13 @@ func _fly(dt: float, t: float, pose: Dictionary, atk: String, w: float, h: float
 			grab = 0.8 * h
 			root_off += Vector3(0.1 * h, 0.55 * w - 0.05 * h, 0)
 			drop = w
+		"aletazo":
+			# se yergue, abre las alas arriba y las cierra de golpe por delante
+			lean += -0.5 * w - 0.25 * h
+			feet = 0.35 * w
+			slap = h
+			lift_w = w
+			root_off += Vector3(-0.14 * w + 0.3 * h, 0.14 * w - 0.08 * h, 0)
 		"pico":
 			lean += -0.15 * w + 0.12 * h
 			_add("cuello", Vector3(0, 0, 0.55 * w - 0.75 * h))
@@ -129,7 +159,7 @@ func _fly(dt: float, t: float, pose: Dictionary, atk: String, w: float, h: float
 	_add("postura", Vector3(0, 0, -lean))
 	# la cabeza, siempre al frente
 	_add("cuello", Vector3(0, 0, lean * 0.42))
-	_add("cabeza", Vector3(0.1 * sin(t * 1.7), 0, lean * 0.5))
+	_add("cabeza", Vector3(0.1 * sin(t * 1.7) + look * 0.5, 0, lean * 0.5))
 	_add("cola", Vector3(0, 0, -0.35 * (1.0 - fast) - 0.35 * maxf(w, h) + 0.08 * s))
 	for near in [true, false]:
 		var sg := 1.0 if near else -1.0
@@ -137,6 +167,7 @@ func _fly(dt: float, t: float, pose: Dictionary, atk: String, w: float, h: float
 		var up := amp * s + 0.16 + 0.35 * maxf(w, h * 0.6) * (1.0 - dive) - 0.9 * dead
 		_add("ala" + sd, Vector3(-0.22 * sg * (1.0 - fast * 0.6), -sg * up - sg * 0.0, 0.0))
 		_add("ala" + sd, Vector3(1.15 * sg * drop, 0, 0))
+		_add("ala" + sd, Vector3(-0.75 * sg * slap, -sg * (0.75 * lift_w - 0.55 * slap), 0))
 		_add("mano" + sd, Vector3(sg * (0.38 * upstroke * (1.0 - dive) + 0.95 * drop + 0.5 * dead), -sg * amp * 0.45 * sin(p - 0.9), 0.0))
 		_add("tibia" + sd, Vector3(-0.1 * sg * feet, 0, -0.35 * (1.0 - minf(feet, 1.0)) + 1.45 * feet))
 		_add("tarso" + sd, Vector3(0, 0, -0.5 * (1.0 - minf(feet, 1.0)) + 0.28 * feet))
@@ -147,7 +178,16 @@ func _fly(dt: float, t: float, pose: Dictionary, atk: String, w: float, h: float
 			_add("dedo%d%s_1" % [i + 1, sd], Vector3(0, 0, toe * o * 0.8))
 	a.show_shadow(0.0)
 	root_off.y += -0.05 * s * (1.0 - fast)
-	root_rot = Vector3(0.12 * sin(t * 1.3) * (1.0 - fast) + dead * 2.4 * _side, 0, 0)
+	# se ladea en los giros; herida, aletea desigual; y muere en barrena, a plomo o de espaldas
+	var bank := clampf(turn * 0.22, -0.7, 0.7) * fast
+	root_rot = Vector3(0.12 * sin(t * 1.3) * (1.0 - fast) - bank + 0.35 * _hurt * _hurt_side + 0.22 * limp * sin(t * 5.0), 0, 0)
+	match style:
+		0:
+			root_rot.x += dead * 2.4 * _side
+		1:
+			root_rot += Vector3(dead * 1.1 * _side, dead * 3.6 * _side, 0)
+		2:
+			root_rot += Vector3(0, 0, -dead * 1.5)
 
 
 # ════════ Los de tierra ════════
@@ -224,6 +264,7 @@ func _ground(dt: float, t: float, atk: String, w: float, h: float, dead: float) 
 	var roll := 0.0
 	var rise := 0.0
 	var fwd := 0.0
+	var whip := 0.0
 	if quad:
 		pitch = 0.13 * sin(pt + 0.6) * run
 		bob = hip * (0.02 * absf(sin(pt * 2.0)) + 0.07 * run * maxf(sin(pt + 2.2), 0.0)) * go
@@ -270,6 +311,9 @@ func _ground(dt: float, t: float, atk: String, w: float, h: float, dead: float) 
 				arms["_f"] = [Vector2(hip * 0.55, hip * 0.35) * h, h, 0.6 * h]
 				jaw = 0.55 * maxf(w, h)
 				fwd = -0.25 * w + 0.5 * h
+			"coletazo", "cabezazo":
+				neck = -0.3 * w - 0.45 * h
+				fwd = -0.15 * w + 0.4 * h
 			"mordisco":
 				neck = 0.4 * w - 0.4 * h
 				head = 0.3 * w - 0.1 * h
@@ -308,13 +352,53 @@ func _ground(dt: float, t: float, atk: String, w: float, h: float, dead: float) 
 				jaw = 0.9 * w + 0.1 * h
 				pitch += 0.12 * w - 0.22 * h
 				fwd = -0.1 * w + 0.3 * h
+			"coletazo":
+				# gira de costado y la cola llega como un látigo
+				yaw = _side * (-0.7 * w + 1.9 * h)
+				whip = _side * (0.55 * w - 1.0 * h)
+				rise = -hip * 0.1 * w
+				roll = -_side * 0.16 * h
+				neck += 0.15 * w
+				jaw = 0.4 * w
+				fwd = 0.1 * w + 0.25 * h
+			"cabezazo":
+				# agacha el casco y embiste
+				neck += 0.3 * w - 1.05 * h
+				head = -0.25 * w - 0.75 * h
+				pitch += 0.12 * w - 0.32 * h
+				rise = -hip * 0.12 * w
+				fwd = -0.25 * w + 0.55 * h
 			"pico":
 				neck += 0.35 * w - 0.95 * h
 				head = 0.1 * w + 0.45 * h
 				pitch += 0.1 * w - 0.2 * h
 				fwd = -0.08 * w + 0.18 * h
 	pitch += 0.12 * _hurt
-	yaw += 0.18 * _hurt * _side
+	yaw += 0.3 * _hurt * _hurt_side
+	roll += 0.12 * _hurt * _hurt_side
+	# el alarde: se planta, echa el cuello atrás y ruge sacudiendo la cabeza
+	if roar > 0.0:
+		pitch += (0.16 if quad else 0.3) * roar
+		neck += (0.45 if quad else 0.4) * roar
+		head -= 0.25 * roar
+		jaw = maxf(jaw, (0.95 + 0.06 * sin(t * 31.0)) * roar)
+		yaw += 0.09 * sin(t * 13.0) * roar
+		if quad:
+			arms[me] = [Vector2(hip * 0.32, hip * 0.3) * roar, roar, 0.5 * roar]
+	# herido de gravedad: cojea de una pata y lleva la cabeza baja
+	if limp > 0.0:
+		bob -= hip * 0.1 * limp * go * maxf(sin(pt + (0.0 if _side > 0.0 else PI)), 0.0)
+		roll += 0.09 * limp * go * sin(pt) * _side
+		neck -= 0.22 * limp
+	# al cruzar la ventana: encoge las patas y pasa estirado
+	if vault >= 0.0:
+		var v := sin(PI * clampf(vault, 0.0, 1.0))
+		bob += hip * 0.45 * v
+		pitch += 0.35 * cos(PI * clampf(vault, 0.0, 1.0)) * v
+		for sd: String in ["_n", "_f"]:
+			kicks[sd] = [Vector2(-hip * 0.35, hip * 0.55) * v, v, -0.7 * v]
+			arms[sd] = [Vector2(hip * 0.45, hip * 0.6) * v, v, 0.8 * v]
+	roll -= clampf(turn * 0.05, -0.16, 0.16) * go
 	# muerto: se vence de lado con las patas flojas
 	var d := _ease(dead)
 	rise -= hip * 0.3 * d * (1.0 - d)
@@ -333,12 +417,12 @@ func _ground(dt: float, t: float, atk: String, w: float, h: float, dead: float) 
 		if quad:
 			var pf := phase + (0.25 if sd == "_n" else 0.75) if run < 0.35 else phase + (0.5 if sd == "_n" else 0.62)
 			_put_leg(legs.df, sd, _step(pf, duty, stride, lift), go * (1.0 - d), arms[sd], pitch, up)
-	_add("cuello", Vector3(0, -yaw * 0.6, neck - 0.3 * d))
-	_add("cabeza", Vector3(0, -yaw * 0.4, head + 0.05 * sin(t * 1.4)))
+	_add("cuello", Vector3(0, -yaw * 0.6 + look * 0.5, neck - 0.3 * d))
+	_add("cabeza", Vector3(0, -yaw * 0.4 + look * 0.5, head + 0.05 * sin(t * 1.4)))
 	_add("mandibula", Vector3(0, 0, -maxf(jaw, 0.5 * _hurt)))
 	var wag := 0.09 * sin(pt) * go + 0.04 * sin(t * 1.6)
 	for i in 7:
-		_add("cola%d" % i, Vector3(0, wag * (1.0 if quad else 0.7), (-0.10 * run if quad else 0.0) + 0.05 * maxf(w, h)))
+		_add("cola%d" % i, Vector3(0, wag * (1.0 if quad else 0.7) + whip * 0.28 - clampf(turn * 0.05, -0.12, 0.12), (-0.10 * run if quad else 0.0) + 0.05 * maxf(w, h)))
 	for near in [true, false]:
 		var sd := "_n" if near else "_f"
 		var sg := 1.0 if near else -1.0
@@ -348,6 +432,13 @@ func _ground(dt: float, t: float, atk: String, w: float, h: float, dead: float) 
 	a.show_shadow(clampf(1.0 - up / hip, 0.0, 1.0) * (1.0 - d))
 	root_off = Vector3(fwd * hip * mpc * 1.2, up * mpc, 0)
 	root_rot = Vector3(roll + d * 1.5 * _side, yaw, 0)
+	match style:
+		1:  # de bruces, con la inercia
+			root_rot.x = roll + d * 1.35 * _side
+			root_rot.z = -0.5 * sin(PI * d)
+			root_off.x += d * hip * mpc * minf(_speed, 4.0) * 0.4
+		2:  # medio giro antes de caer
+			root_rot.y += d * 1.1 * _side
 	root_off.y += d * hip * mpc * 0.16
 
 

@@ -17,9 +17,11 @@ const REACH := { "lechuza": [0.62, 0.69], "halcon": [0.62, 0.64], "buho": [0.5, 
 	"velociraptor_pelicula": [0.0, 1.36] }
 ## Los ojos encendidos: de ámbar a blanco azulado según el nivel de sus garras.
 const EYES := [Color(1.0, 0.5, 0.08), Color(1.0, 0.4, 0.06), Color(1.0, 0.26, 0.05), Color(1.0, 0.1, 0.06), Color(1.0, 0.1, 0.3), Color(0.75, 0.25, 1.0), Color(0.5, 0.8, 1.0)]
+const ALPHA_K := 1.22  # el alfa, algo más grande que los suyos
 const HEAD := { "ave": 0.13, "mamifero": 0.24, "corredora": 0.13, "teropodo": 0.17 }
 
 var quality := 2
+var eye := Vector3.ZERO  # dónde está el soldado: las fieras lo miran
 var views := {}  # id → {a, m, pivot, sp, tier, dead}
 
 var _cache := {}
@@ -66,7 +68,8 @@ func sync(dt: float, t: float, enemies: Array) -> void:
 			var tier: Dictionary = D.tier(e.tier)
 			a.set_claws(e.tier == 0, String(tier.inlay), Color(String(tier.col)))
 			a.set_eye_glow(EYES[mini(int(e.tier), EYES.size() - 1)] * 2.6)
-			views[e.id] = { "a": a, "m": Moves.new(a, bool(e.spec.air), e.id), "pivot": pivot, "sp": e.sp, "up": 0.0, "lift": 0.0 }
+			views[e.id] = { "a": a, "m": Moves.new(a, bool(e.spec.air), e.id), "pivot": pivot, "sp": e.sp, "up": 0.0, "lift": 0.0, "yaw": e.yaw, "turn": 0.0, "roar": 0.0 }
+			pivot.scale = Vector3.ONE * (ALPHA_K if e.alpha else 1.0)
 		_pose(dt, t, e, views[e.id])
 	for id: int in views.keys():
 		if not seen.has(id):
@@ -82,6 +85,21 @@ func sync(dt: float, t: float, enemies: Array) -> void:
 func _pose(dt: float, t: float, e: RefCounted, v: Dictionary) -> void:
 	var m: Moves = v.m
 	var dead := clampf(e.t / 0.55, 0.0, 1.0) if e.phase == "cae" else 0.0
+	# lo que el movimiento necesita saber: giro, cojera, alarde, hacia dónde mira y si está cruzando la ventana
+	var rate := wrapf(e.yaw - float(v.yaw), -PI, PI) / maxf(dt, 0.001)
+	v.yaw = e.yaw
+	v.turn = lerpf(float(v.turn), clampf(rate, -5.0, 5.0), 1.0 - exp(-dt * 6.0))
+	v.roar = move_toward(float(v.roar), 1.0 if e.taunt > 0.0 and e.alive() else 0.0, dt * 4.5)
+	m.turn = v.turn
+	m.roar = smoothstep(0.0, 1.0, float(v.roar))
+	m.limp = smoothstep(0.35, 0.12, e.hp / e.hp_max) if e.alive() else 0.0
+	m.vault = -1.0
+	if e.phase == "entra":
+		var w: Dictionary = M.WINDOWS[e.window]
+		m.vault = clampf((0.75 - (e.pos - (w.p as Vector3)).dot(w.out)) / 1.7, 0.0, 1.0)
+	var to := eye - (e.pos as Vector3)
+	var want := clampf(wrapf(atan2(-to.z, to.x) - e.yaw, -PI, PI), -0.8, 0.8) if e.phase in ["caza", "entra"] and e.alive() else 0.0
+	m.look = lerpf(m.look, want, 1.0 - exp(-dt * 5.0))
 	var anim: String = D.ATTACKS[e.atk].anim if e.atk != "" else ""
 	m.apply(dt, t + float(e.id) * 1.7, e.moving, anim, e.atk_k(), dead, float(e.spec.get("wing_hz", 0.0)))
 	var pivot: Node3D = v.pivot
@@ -125,7 +143,9 @@ func _climb(dt: float, e: RefCounted, v: Dictionary) -> void:
 
 func hit(id: int) -> void:
 	if views.has(id):
-		(views[id].m as Moves).hit()
+		# de qué lado viene el tiro, para que el respingo vaya al contrario
+		var p: Node3D = views[id].pivot
+		(views[id].m as Moves).hit(clampf((eye - p.position).normalized().dot(p.basis.z.normalized()) * 1.6, -1.0, 1.0))
 
 
 ## Las dos esferas de blanco de un animal, en el mundo: [cabeza, su radio, tronco, su radio].
@@ -133,10 +153,10 @@ func targets(id: int) -> Array:
 	var v: Dictionary = views[id]
 	var root: Node3D = v.a.root
 	var xf := root.global_transform
-	var s := size_of(v.sp)
+	var s := size_of(v.sp) * (v.pivot as Node3D).scale.x
 	var kind: String = v.a.kind
 	var head: Vector3 = xf * v.a.bone_point("cabeza")
-	var fwd: Vector3 = (v.pivot as Node3D).global_basis.x
+	var fwd: Vector3 = (v.pivot as Node3D).global_basis.x.normalized()
 	var hr: float = clampf(s.x * float(HEAD[kind]) * 0.9, 0.09, 0.3)
 	head += fwd * hr * 0.5
 	var b := "cuerpo"

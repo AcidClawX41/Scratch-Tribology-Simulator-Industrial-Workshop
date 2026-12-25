@@ -17,8 +17,8 @@ func _init(solid: StaticBody3D) -> void:
 
 
 ## Un material de obra. id: textura; tint y scale a gusto.
-static func mat(id: String, tint := Color.WHITE, scale := 0.45, metal := 0.0, grime := 0.5) -> ShaderMaterial:
-	var key := "%s|%s|%s|%s" % [id, tint.to_html(), scale, metal]
+static func mat(id: String, tint := Color.WHITE, scale := 0.45, metal := 0.0, grime := 0.5, wet := 0.0) -> ShaderMaterial:
+	var key := "%s|%s|%s|%s|%s" % [id, tint.to_html(), scale, metal, wet]
 	if not _mats.has(key):
 		var m := ShaderMaterial.new()
 		m.shader = SHADER
@@ -28,6 +28,7 @@ static func mat(id: String, tint := Color.WHITE, scale := 0.45, metal := 0.0, gr
 		m.set_shader_parameter("scale", scale)
 		m.set_shader_parameter("metal", metal)
 		m.set_shader_parameter("grime", grime)
+		m.set_shader_parameter("wet", wet)
 		_mats[key] = m
 	return _mats[key]
 
@@ -57,14 +58,51 @@ func box(a: Vector3, b: Vector3, faces: Dictionary, chunk: Variant, solid := tru
 		collide(lo, hi)
 
 
-func quad(q: Array, m: Material, chunk: String) -> void:
+func _tool(m: Material, chunk: String) -> SurfaceTool:
 	var key := "%s|%d" % [chunk, m.get_instance_id()]
 	if not _st.has(key):
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		st.set_material(m)
 		_st[key] = st
-	var s: SurfaceTool = _st[key]
+	return _st[key]
+
+
+## Un tubo de a a b, sin tapas.
+func pipe(a: Vector3, b: Vector3, r: float, m: Material, chunk: String, sides := 8) -> void:
+	var s := _tool(m, chunk)
+	var d := (b - a).normalized()
+	var u := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
+	var v := d.cross(u)
+	for i in sides:
+		var n0 := u * cos(TAU * float(i) / float(sides)) + v * sin(TAU * float(i) / float(sides))
+		var n1 := u * cos(TAU * float(i + 1) / float(sides)) + v * sin(TAU * float(i + 1) / float(sides))
+		for q in [[a, n0], [b, n1], [b, n0], [a, n0], [a, n1], [b, n1]]:
+			s.set_normal(q[1])
+			s.add_vertex((q[0] as Vector3) + (q[1] as Vector3) * r)
+
+
+## Un tubo por una lista de puntos, con un codo en cada esquina.
+func run(pts: Array, r: float, m: Material, chunk: String) -> void:
+	for i in pts.size() - 1:
+		pipe(pts[i], pts[i + 1], r, m, chunk)
+		if i > 0:
+			var c: Vector3 = pts[i]
+			box(c - Vector3.ONE * r * 1.35, c + Vector3.ONE * r * 1.35, { "*": m }, chunk, false)
+
+
+## Un cable que cuelga de a a b.
+func cable(a: Vector3, b: Vector3, sag: float, m: Material, chunk: String) -> void:
+	var last := a
+	for i in range(1, 9):
+		var t := float(i) / 8.0
+		var p := a.lerp(b, t) - Vector3(0, sag * 4.0 * t * (1.0 - t), 0)
+		pipe(last, p, 0.011, m, chunk, 4)
+		last = p
+
+
+func quad(q: Array, m: Material, chunk: String) -> void:
+	var s := _tool(m, chunk)
 	for i in [0, 2, 1, 0, 3, 2]:
 		s.set_normal(q[4])
 		s.add_vertex(q[i])
@@ -80,8 +118,8 @@ func collide(lo: Vector3, hi: Vector3) -> CollisionShape3D:
 	return cs
 
 
-## Cuelga las mallas juntas de parent: una por trozo, con una superficie por material.
-func flush(parent: Node3D) -> void:
+## Cuelga las mallas juntas: una por trozo, con una superficie por material. where: trozo → de quién cuelga.
+func flush(where: Callable) -> void:
 	var by := {}
 	for key: String in _st:
 		var chunk := key.get_slice("|", 0)
@@ -94,7 +132,7 @@ func flush(parent: Node3D) -> void:
 		var mi := MeshInstance3D.new()
 		mi.name = "Obra_" + chunk
 		mi.mesh = by[chunk]
-		parent.add_child(mi)
+		(where.call(chunk) as Node3D).add_child(mi)
 	_st.clear()
 
 
@@ -132,6 +170,35 @@ static func bake(key: String, make: Callable, scale := 1.0, ground := true) -> M
 	root.free()
 	_baked[key] = out
 	return out
+
+
+## Junta en una sola malla todo lo que cuelga de root y ya no se va a mover (menos lo de keep).
+static func merge(root: Node3D, keep: Array = []) -> void:
+	var sts := {}
+	var old: Array = []
+	for mi: MeshInstance3D in _meshes(root):
+		if keep.any(func(k: Node) -> bool: return k == mi or k.is_ancestor_of(mi)):
+			continue
+		old.append(mi)
+		for i in mi.mesh.get_surface_count():
+			var m := _material(mi, i)
+			var id := m.get_instance_id() if m != null else 0
+			if not sts.has(id):
+				sts[id] = SurfaceTool.new()
+				(sts[id] as SurfaceTool).begin(Mesh.PRIMITIVE_TRIANGLES)
+				(sts[id] as SurfaceTool).set_material(m)
+			(sts[id] as SurfaceTool).append_from(mi.mesh, i, _to(mi, root))
+	var out := ArrayMesh.new()
+	for id: int in sts:
+		(sts[id] as SurfaceTool).commit(out)
+	for mi: MeshInstance3D in old:
+		mi.mesh = null
+		if mi.get_child_count() == 0:
+			mi.free()
+	if out.get_surface_count() > 0:
+		var one := MeshInstance3D.new()
+		one.mesh = out
+		root.add_child(one)
 
 
 static func _material(mi: MeshInstance3D, s: int) -> Material:

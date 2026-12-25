@@ -5,6 +5,8 @@
 ##   - Cada zarpazo cae en un sitio nuevo y resta su profundidad al grosor del tablón (en la física, repetir el mismo surco
 ##     no ahonda tanto). SCRATCH_K: varias garras a la vez que arrancan la madera entre dos surcos; PUNCH_K: un agujero
 ##     afloja menos que un surco.
+##   - El tablón lleva dos cuentas de lo que ha perdido: por corte (cut) y por anclajes flojos (loose). Cómo cae lo decide la
+##     mayor: partido, arrancado de la pared o, si es frágil, hecho añicos.
 ##   - Aunque la garra no marque el material, el golpe afloja los clavos: fix_part, con la energía del golpe. Por eso ninguna
 ##     barricada es eterna, ni la de diamante contra queratina.
 ## Los resultados se guardan: son pocas combinaciones y se calculan una vez.
@@ -17,6 +19,7 @@ const Catalog = preload("res://core/lab/catalog.gd")
 const SCRATCH_K := 1.9
 const PUNCH_K := 0.5
 const MAX_PART := 0.55  # ni el golpe más bestia se lleva un tablón de una vez
+const MIN_PART := 1.0 / 88.0  # ni el más flojo picotea para siempre
 const FIX_MIN := 0.018
 const FIX_PER_J := 1.0 / 3600.0
 ## En un picado de verdad el halcón golpea a 40 m/s; dentro de un edificio nadie pasa de esto (juego).
@@ -36,7 +39,9 @@ static func bite(species: String, tier_i: int, board_i: int, attack: String) -> 
 	var b: Dictionary = _cache[key]
 	var out := b.duplicate()
 	var shove := 3.0 if attack == "embestida" else 1.0
-	out.part = minf(maxf(float(b.cut) * float(a.k), float(b.fix) * shove * float(a.k)), MAX_PART)
+	out.cut = float(b.cut) * float(a.k)
+	out.fix = float(b.fix) * shove * float(a.k)
+	out.part = clampf(maxf(float(out.cut), float(out.fix)), MIN_PART, MAX_PART)
 	return out
 
 
@@ -58,12 +63,17 @@ static func _compute(species: String, tier_i: int, board_i: int, how: String) ->
 			"method": how, "strike": how == "puncion", "tear": how == "aranazo", "length": 60.0, "passes": 1,
 			"inlay": Catalog.find_by_id(Catalog.INLAYS, D.tier(tier_i).inlay) })
 		um = maxf(float(r.get("depthUm", 0.0)) if r.get("depthUm") != null else 0.0, 0.0)
-	var frac := um / (float(bd.mm) * 1000.0)
+	# la pintura se marca pero no sujeta nada: solo cuenta lo que entra en la chapa
+	var paint := float(bd.get("paint_um", 0.0))
+	um = minf(um, float(bd.mm) * 1000.0 + paint)  # más allá, la garra ya está al otro lado
+	var frac := maxf(um - paint, 0.0) / (float(bd.mm) * 1000.0)
+	if frac < 0.001:
+		frac = 0.0
 	var k := PUNCH_K if how == "puncion" else SCRATCH_K
 	if how == "puncion" and bool(bd.get("brittle", false)):
 		k *= 2.6  # frágil: alrededor del agujero saltan grietas
-	return { "um": um, "through": frac >= 1.0, "cut": frac * k, "fix": FIX_MIN + joules * FIX_PER_J, "joules": joules,
-		"mark": _mark(how, um, frac, bool(bd.get("brittle", false))) }
+	return { "um": um, "through": frac >= 0.999, "cut": frac * k * float(bd.get("hold", 1.0)),
+		"fix": (FIX_MIN + joules * FIX_PER_J) * float(bd.get("shock", 1.0)), "joules": joules, "mark": _mark(how, um, frac, bool(bd.get("brittle", false))) }
 
 
 static func _mark(how: String, um: float, frac: float, brittle: bool) -> String:
@@ -74,6 +84,13 @@ static func _mark(how: String, um: float, frac: float, brittle: bool) -> String:
 	if um < 60.0:
 		return "marca"
 	return "desgarro" if frac > 0.12 else "surco"
+
+
+## Cómo ha caído un tablón según lo que lo gastó: «partido», «arrancado» o «estallado».
+static func fall(b: Dictionary) -> String:
+	if bool(D.board(int(b.mat)).get("brittle", false)):
+		return "estallado"
+	return "partido" if float(b.get("cut", 0.0)) >= float(b.get("loose", 0.0)) else "arrancado"
 
 
 ## Golpes de ese ataque para tirar un tablón entero.

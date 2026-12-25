@@ -11,7 +11,10 @@ const OUT_NEAR := 0.75
 const IN_NEAR := 0.95
 const REPATH_S := 0.45
 const STAGGER_S := 0.45
-const FALL_S := 2.2
+const SLOW_K := 0.18
+const FALL_S := 2.6
+const TAUNT_S := 1.1
+const TAUNT_P := 0.3
 
 var id := 0
 var sp := ""
@@ -34,6 +37,8 @@ var cool := 0.0
 var stagger := 0.0
 var aim_board := -1
 var last_part := ""  # dónde le dieron la última vez
+var alpha := false
+var taunt := 0.0  # lo que le queda de alarde: se planta y enseña las garras
 
 var _path := PackedVector3Array()
 var _path_t := 0.0
@@ -60,6 +65,17 @@ func setup(n: int, species: String, tier_i: int, hp_k: float, speed_k: float, wi
 	cool = 0.3 + x * 0.6
 
 
+var slow := 0.0  # s que le quedan medio helado
+var fire := 0.0  # s que le quedan ardiendo
+
+
+func make_alpha() -> void:
+	alpha = true
+	hp_max *= float(D.ALPHA.hp)
+	hp = hp_max
+	speed *= 0.92
+
+
 func alive() -> bool:
 	return phase != "cae"
 
@@ -83,17 +99,24 @@ func step(dt: float, g: RefCounted) -> void:
 	if phase == "cae":
 		alt = maxf(alt - dt * 5.0, 0.0)
 		return
+	if slow > 0.0:
+		slow -= dt
+		dt *= SLOW_K if not alpha else 0.5
 	if stagger > 0.0:
 		stagger -= dt
 		return
 	cool = maxf(cool - dt, 0.0)
+	if taunt > 0.0:
+		taunt -= dt
+		_turn(g.player_pos - pos, dt)
+		return
 	match phase:
 		"llega":
 			_arrive(dt)
 		"rompe":
 			_break(dt, g)
 		"entra":
-			_enter(dt)
+			_enter(dt, g)
 		"caza":
 			_hunt(dt, g)
 
@@ -147,11 +170,15 @@ func _break(dt: float, g: RefCounted) -> void:
 	_run_attack(dt, func() -> void: g.claw_board(self))
 
 
-func _enter(dt: float) -> void:
+func _enter(dt: float, g: RefCounted) -> void:
 	var w: Dictionary = M.WINDOWS[window]
 	var goal: Vector3 = (w.p as Vector3) - (w.out as Vector3) * (IN_NEAR + float(spec.r) * 0.5)
 	if _go(goal, dt, 0.8):
 		_phase("caza")
+		# algunos se plantan al entrar, si no tienen al soldado encima
+		if pos.distance_to(g.player_pos) > 3.0 and (alpha or g.rnd() < TAUNT_P):
+			taunt = TAUNT_S
+			g.tell("alarde", { "e": self })
 
 
 func _hunt(dt: float, g: RefCounted) -> void:
@@ -213,7 +240,7 @@ func _pick(g: RefCounted, dist: float, at_board: bool) -> String:
 	for a: String in spec.attacks:
 		var far := float(D.ATTACKS[a].far)
 		if at_board:
-			if a == "picado":
+			if a == "picado" or bool(D.ATTACKS[a].get("indoor", false)):
 				continue
 		elif dist > far + float(spec.r) or (far > 2.5 and dist < 1.6):
 			continue

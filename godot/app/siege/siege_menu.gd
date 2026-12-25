@@ -3,6 +3,7 @@
 extends Control
 
 const D = preload("res://core/siege/siege_data.gd")
+const Shop = preload("res://core/siege/siege_shop.gd")
 const Bar = preload("res://core/siege/siege_barricade.gd")
 const Hud = preload("res://app/siege/siege_hud.gd")
 const Ui = preload("res://app/common/ui.gd")
@@ -16,12 +17,13 @@ signal resume
 signal quit_game
 signal setting(key: String, v: Variant)
 
-const PAGES := [["ayuda", "Cómo se juega"], ["fieras", "Bestiario"], ["materiales", "Materiales"], ["records", "Récords"], ["ajustes", "Ajustes"]]
+const PAGES := [["ayuda", "Cómo se juega"], ["fieras", "Bestiario"], ["materiales", "Materiales"], ["subidas", "Mejoras"], ["cuaderno", "Cuaderno"], ["records", "Récords"], ["ajustes", "Ajustes"]]
 const NARROW := 760.0
 const QUALITY := ["Baja", "Media", "Alta"]
 
 var opts := {}  # los ajustes de la sección
 var records: Array = []
+var notes: Array = []
 var mode := "inicio"  # inicio, pausa, fin
 var loading := true
 
@@ -129,6 +131,10 @@ func show_page(id: String) -> void:
 			_beasts()
 		"materiales":
 			_materials()
+		"subidas":
+			_upgrades()
+		"cuaderno":
+			_notebook()
 		"records":
 			_records()
 		"ajustes":
@@ -150,8 +156,10 @@ func _help() -> void:
 		_keys()
 	_card("Aguanta", "Las fieras rompen los tablones de las ventanas y entran. Mantén «Usar» junto a una ventana para reforzarla: dan puntos. Aciertos y muertes también, y a la cabeza más.")
 	_card("Gasta bien", "En las paredes hay armas, munición y mejoras; pégate y pulsa «Usar». Las puertas con escombros abren salas nuevas, con más ventanas que vigilar y mejor material dentro.")
-	_card("Cambia de tablas", "Empiezas con pino. Compra roble, aluminio, inoxidable, cuarzo, zafiro y diamante: aguantan más, pero cada uno tiene una garra que puede con él.")
+	_card("Cambia de tablas", "Empiezas con pino. Hay once materiales, del ABS y la puerta de coche al zafiro y el diamante. Cada uno se raya, se dobla o estalla a su manera, y para cada uno hay una garra que puede con él.")
 	_card("Ojo con las ventanas", "Una garra que atraviesa la tabla de lado a lado también te alcanza a ti si estás pegado.")
+	_card("Todo sube de nivel", "Con la ventana entera, «Usar» mejora su marco. El banco del armero reforja el arma, las mejoras del soldado tienen tres niveles y la prensa da munición especial. Cada compra encarece la siguiente.")
+	_card("Da la luz", "El cuadro eléctrico está en las calderas. Con corriente funcionan las trampas, el banco, la prensa y los marcos electrificados.")
 	_card("Las garras mejoran", "Primero queratina. Después titanio, acero, hematites, tungsteno, moissanita y diamante. Cada seis rondas, una bandada de rapaces; al acabarla, munición.")
 	if mode != "pausa":
 		_keys()
@@ -164,7 +172,7 @@ func _keys() -> void:
 	g.add_theme_constant_override("h_separation", 18)
 	g.add_theme_constant_override("v_separation", 5)
 	for r in [["W A S D · ratón", "Andar y mirar"], ["Clic izq. · clic der.", "Disparar · apuntar"], ["Mayús", "Correr"], ["E", "Usar: comprar, abrir y, mantenido, reforzar"], ["R", "Recargar"],
-		["Q o rueda", "Cambiar de arma"], ["V", "Cuchillo"], ["G", "Granada"], ["Esc", "Pausa"], ["Mando", "Palancas, RT, LT, A usar, X recargar, Y arma, B cuchillo, LB granada"],
+		["Q o rueda", "Cambiar de arma"], ["V", "Cuchillo"], ["G", "Granada"], ["F", "Mascar el chicle"], ["Esc", "Pausa"], ["Mando", "Palancas, RT, LT, A usar, X recargar, Y arma, B cuchillo, LB granada, RB chicle"],
 		["Táctil", "Mitad izquierda, andar; derecha, mirar; botones en pantalla"]]:
 		g.add_child(Ui.label(r[0], "StatVal"))
 		var p := Ui.para(r[1], "Body", "text")
@@ -197,6 +205,40 @@ func _materials() -> void:
 			row.add_child(Ui.label("%s %d%s" % [D.TIERS[i].name, n, " ↦" if r.through else ""], "PillMono", "rose" if n <= 2 else ("text" if n < 10 else "mint")))
 		v.add_child(row)
 		body.add_child(v)
+
+
+func _upgrades() -> void:
+	body.add_child(Ui.para("Los precios son los de la primera compra: todos crecen después. Son números del juego.", "Note"))
+	var rows := []
+	for f: Dictionary in Shop.FRAMES.slice(1):
+		rows.append("%s · %s. %s" % [f.name, Hud.money(int(f.price)), f.note])
+	_card("Marco de cada ventana", "\n".join(rows))
+	rows = []
+	for f: Dictionary in Shop.FORGE.slice(1):
+		rows.append("Con %s · %s. Daño ×%s y cargador ×%s." % [f.tag, Hud.money(int(f.price)), str(f.dmg).trim_suffix(".0").replace(".", ","), str(f.mag).trim_suffix(".0").replace(".", ",")])
+	_card("Banco del armero", "\n".join(rows))
+	rows = []
+	for id: String in D.PERKS:
+		rows.append("%s · %s. %s" % [D.PERKS[id].name, Hud.money(Shop.perk_price(id, {})), D.PERKS[id].note])
+	_card("Mejoras del soldado, de tres niveles", "\n".join(rows))
+	rows = []
+	for id: String in Shop.ROUNDS:
+		rows.append("%s. %s" % [Shop.ROUNDS[id].name, Shop.ROUNDS[id].note])
+	_card("Prensa de munición · %s" % Hud.money(Shop.ROUNDS_PRICE), "\n".join(rows))
+	rows = []
+	for id: String in Shop.GUMS:
+		rows.append("%s. %s" % [Shop.GUMS[id].name, Shop.GUMS[id].note])
+	_card("Chicles · %s" % Hud.money(Shop.GUM_PRICE), "\n".join(rows))
+
+
+## Las hojas encontradas, en cualquier partida.
+func _notebook() -> void:
+	body.add_child(Ui.para("Hay %d hojas repartidas por el edificio. Llevas %d. Encontrarlas todas en una partida da %s puntos." % [D.NOTES.size(), notes.size(), Hud.money(D.NOTES_PRIZE)], "Note"))
+	for i in D.NOTES.size():
+		if notes.has(i):
+			_card(D.NOTES[i].title, D.NOTES[i].text, "gold")
+		else:
+			_card("Hoja %d" % (i + 1), "Sin encontrar.")
 
 
 func _records() -> void:

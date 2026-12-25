@@ -10,6 +10,7 @@ const PROP_GAP := 0.32
 var _a := AStar3D.new()
 var _id := {}  # Vector3i(ix, planta, iz) → punto; las rampas llevan planta 10 + índice
 var _door_pts := {}
+var _nx := int((M.BOUNDS[1] - M.BOUNDS[0]) / CELL)
 
 
 func _init() -> void:
@@ -25,21 +26,25 @@ func _center(i: int) -> float:
 
 
 func _floor(f: int) -> void:
-	var holes := M.holes(f)
-	var ramps: Array = []
+	# lo que quita suelo: los huecos del forjado, las rampas que salen de esta planta y los muebles (una casilla por mueble)
+	var no := M.holes(f)
 	for s: Dictionary in M.STAIRS:
 		if absf((s.a as Vector3).y - M.floor_y(f)) < 0.01:
-			ramps.append(M.stair_rect(s))
-	for ix in 56:
+			no.append(M.stair_rect(s))
+	var taken := _prop_cells(f)
+	for ix in _nx:
+		var x := _center(ix)
 		for iz in range(10, 46):
-			var x := _center(ix)
 			var z := _center(iz)
+			if taken.has(Vector2i(ix, iz)):
+				continue
 			var door := _in_door(f, x, z)
 			if door == "" and not _in_room(f, x, z):
 				continue
-			if holes.any(func(h: Array) -> bool: return M.in_rect(h, x, z, 0.2)) or ramps.any(func(h: Array) -> bool: return M.in_rect(h, x, z, 0.2)):
-				continue
-			if _in_prop(f, x, z):
+			var hole := false
+			for h: Array in no:
+				hole = hole or M.in_rect(h, x, z, 0.2)
+			if hole:
 				continue
 			_add(Vector3i(ix, f, iz), Vector3(x, M.floor_y(f), z), door)
 
@@ -63,22 +68,29 @@ func _in_door(f: int, x: float, z: float) -> String:
 	return ""
 
 
-func _in_prop(f: int, x: float, z: float) -> bool:
+func _prop_cells(f: int) -> Dictionary:
+	var out := {}
 	for p: Dictionary in M.PROPS:
 		var c: Vector3 = p.p
 		if M.floor_of(c.y) != f:
 			continue
-		var d := Vector2(x - c.x, z - c.z).rotated(deg_to_rad(float(p.yaw)))
 		var b: Vector2 = p.box
-		if absf(d.x) < b.x + PROP_GAP and absf(d.y) < b.y + PROP_GAP:
-			return true
-	return false
+		var r := int(ceil((b.length() + PROP_GAP * 1.5) / CELL)) + 1
+		var yaw := deg_to_rad(float(p.yaw))
+		var ix := int(floor((c.x + 14.0) / CELL))
+		var iz := int(floor((c.z + 14.0) / CELL))
+		for i in range(ix - r, ix + r + 1):
+			for j in range(iz - r, iz + r + 1):
+				var d := Vector2(_center(i) - c.x, _center(j) - c.z).rotated(yaw)
+				if absf(d.x) < b.x + PROP_GAP and absf(d.y) < b.y + PROP_GAP:
+					out[Vector2i(i, j)] = true
+	return out
 
 
 func _ramp(i: int) -> void:
 	var s: Dictionary = M.STAIRS[i]
 	var r := M.stair_rect(s)
-	for ix in 56:
+	for ix in _nx:
 		for iz in range(10, 46):
 			var x := _center(ix)
 			var z := _center(iz)
@@ -140,7 +152,13 @@ func open_door(id: String) -> void:
 		_a.set_point_disabled(n, false)
 
 
+## El punto de la rejilla más cercano. Casi siempre es la propia casilla: se mira antes de buscar en todas.
 func closest(p: Vector3) -> Vector3:
+	var f := M.floor_of(p.y)
+	if absf(p.y - M.floor_y(f)) < 0.2:
+		var k := Vector3i(int(floor((p.x + 14.0) / CELL)), f, int(floor((p.z + 14.0) / CELL)))
+		if _id.has(k) and not _a.is_point_disabled(_id[k]):
+			return _a.get_point_position(_id[k])
 	return _a.get_point_position(_a.get_closest_point(p))
 
 

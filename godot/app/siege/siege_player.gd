@@ -48,6 +48,12 @@ var _cue := {}  # sonidos de la recarga por dar
 var _reload := false
 var _nades: Array = []
 var _hammer_n := 0
+var _roll := 0.0
+var _breath := 0.0
+var _fall := 0.0
+var _land := 0.0
+var _land_v := 0.0
+var _down := 0.0
 
 
 func _init() -> void:
@@ -75,6 +81,7 @@ func reset() -> void:
 	yaw = PI * 0.75
 	pitch = 0.0
 	stamina = 1.0
+	_down = 0.0
 	_reload = false
 	arms.stop()
 	arms.set_gun(game.weapon().id)
@@ -101,14 +108,34 @@ func step(dt: float) -> void:
 	_rec = lerpf(_rec, 0.0, 1.0 - exp(-dt * 7.0))
 	_bloom = maxf(_bloom - dt * 4.0, 0.0)
 	_shake = maxf(_shake - dt * 1.8, 0.0)
+	_body(dt)
 	var w: Dictionary = D.WEAPONS[game.weapon().id]
 	arms.update(dt, vel, _look / maxf(dt, 0.001), want.ads, _running())
 	_look = Vector2.ZERO
 	rotation.y = yaw
-	cam.rotation = Vector3(pitch + _rec + sin(Time.get_ticks_msec() * 0.05) * _shake * 0.02, 0, sin(Time.get_ticks_msec() * 0.043) * _shake * 0.03)
+	cam.position = Vector3(0, EYE + _land + _breath * 0.004 - 1.25 * _down, 0)
+	cam.rotation = Vector3(pitch + _rec + sin(Time.get_ticks_msec() * 0.05) * _shake * 0.02, 0, sin(Time.get_ticks_msec() * 0.043) * _shake * 0.03 - _roll + 1.2 * _down)
 	cam.fov = lerpf(fov + (5.0 if _running() else 0.0), minf(float(w.fov), fov), smoothstep(0.0, 1.0, arms.ads))
 	var s := lerpf(float(w.spread), float(w.ads), arms.ads)
 	spread_now = s * (1.0 + 0.45 * clampf(vel / WALK, 0.0, 1.5) * (1.0 - 0.7 * arms.ads)) + _bloom
+
+
+## El cuerpo del soldado: se ladea al andar de lado, baja al caer de un escalón, respira y, si cae, cae.
+func _body(dt: float) -> void:
+	var side := (Basis(Vector3.UP, yaw).inverse() * velocity).x
+	_roll = lerpf(_roll, clampf(side / RUN, -1.0, 1.0) * 0.022, 1.0 - exp(-dt * 7.0))
+	_breath = sin(Time.get_ticks_msec() * 0.0016 * (1.0 + 1.6 * (1.0 - stamina)))
+	if not is_on_floor():
+		_fall = minf(velocity.y, _fall)
+	elif _fall < -2.2:
+		_land_v = _fall * 0.16
+		_fall = 0.0
+		audio.at("paso", global_position, -8.0, 0.8)
+	else:
+		_fall = 0.0
+	_land_v += (-_land * 160.0 - _land_v * 18.0) * dt
+	_land = clampf(_land + _land_v * dt, -0.16, 0.05)
+	_down = move_toward(_down, 1.0 if game.state == "fin" else 0.0, dt * 1.7)
 
 
 func _running() -> bool:
@@ -118,9 +145,8 @@ func _running() -> bool:
 func _move(dt: float) -> void:
 	var m: Vector2 = (want.move as Vector2).limit_length(1.0)
 	var run: bool = bool(want.run) and m.y < -0.4 and not want.ads and not want.fire and not _tired and repairing <= 0.0
-	var boots: bool = game.perks.has("botas")
 	if run and m.length() > 0.3:
-		stamina -= dt / (STAMINA_S * (2.0 if boots else 1.0))
+		stamina -= dt / (STAMINA_S * (1.0 + float(game.perks.get("botas", 0))))
 		if stamina <= 0.0:
 			stamina = 0.0
 			_tired = true
@@ -128,14 +154,18 @@ func _move(dt: float) -> void:
 		stamina = minf(stamina + dt / 3.5, 1.0)
 		if stamina > 0.35:
 			_tired = false
-	var s := (RUN if run else WALK) * (1.12 if boots else 1.0) * (0.6 if want.ads else 1.0) * (0.35 if repairing > 0.0 else 1.0)
+	var s := (RUN if run else WALK) * game.perk_k("botas", 1.0) * (0.6 if want.ads else 1.0) * (0.35 if repairing > 0.0 else 1.0)
 	var dir := Basis(Vector3.UP, yaw) * Vector3(m.x, 0, m.y)
 	var tgt := dir * s
 	var k := 1.0 - exp(-dt * 11.0)
 	velocity.x = lerpf(velocity.x, tgt.x, k)
 	velocity.z = lerpf(velocity.z, tgt.z, k)
 	velocity.y = -0.5 if is_on_floor() else velocity.y - 14.0 * dt
+	# move_and_slide cuenta con el reloj del motor: aquí manda el paso de la partida
+	var clock := dt / maxf(get_physics_process_delta_time() if Engine.is_in_physics_frame() else get_process_delta_time(), 0.0001)
+	velocity *= clock
 	move_and_slide()
+	velocity /= clock
 	if position.y < M.floor_y(-1) - 3.0:
 		position = M.START  # por si acaso
 	_step += Vector2(velocity.x, velocity.z).length() * dt
@@ -154,6 +184,7 @@ func _guns(dt: float) -> void:
 		_reload = false
 		arms.set_gun(w.id)
 		arms.act("cambio", 0.45)
+	arms.set_level(int(w.forged))
 	if _reload:
 		var k := arms.busy_t / arms.busy_s if arms.busy == "recarga" else 1.0
 		for c: float in _cue.keys():
@@ -185,7 +216,7 @@ func _shoot(w: Dictionary, d: Dictionary) -> void:
 		if game.can_reload():
 			reload()
 		return
-	_cool = 60.0 / float(d.rpm)
+	_cool = 60.0 / (float(d.rpm) * game.perk_k("gatillo", 1.0))
 	if assist:
 		_magnet()
 	var from := cam.global_position
@@ -194,8 +225,16 @@ func _shoot(w: Dictionary, d: Dictionary) -> void:
 	var far := Vector3.ZERO
 	for i in n:
 		far = _pellet(from, _dir(), int(d.pierce), totals, i < 4)
-	fx.shot(arms.muzzle, far)
-	audio.flat(w.id, -5.0 if n == 1 else -3.0, 1.0 if not w.forged else 0.9)
+	if w.id == "lanzadiscos":
+		fx.disc(arms.muzzle, far)
+	else:
+		fx.shot(arms.muzzle, far)
+		if not w.id in ["revolver", "recortada"]:
+			var at := arms.muzzle.lerp(cam.global_position, 0.62)
+			get_tree().create_timer({ "cerrojo": 0.6, "bombeo": 0.32 }.get(w.id, 0.02)).timeout.connect(fx.shell.bind(at,
+				cam.global_basis.x * randf_range(1.6, 2.4) + Vector3.UP * randf_range(1.2, 2.0) + velocity * 0.7, w.id in ["cerrojo", "bombeo"]))
+	fx.burst("humo", arms.muzzle, forward(), 0.02 if n == 1 else 0.12)
+	audio.flat(w.id, -5.0 if n == 1 else -3.0, 1.0 - 0.06 * float(w.forged))
 	for id: int in totals:
 		var t: Array = totals[id]
 		game.hurt(t[0], t[1], "cabeza" if t[2] * 2 > t[3] else "cuerpo")
@@ -278,7 +317,7 @@ func reload() -> void:
 	match String(game.weapon().id):
 		"colt":
 			_cue = { 0.16: "cargador_fuera", 0.58: "cargador_dentro", 0.82: "corredera" }
-		"subfusil", "asalto":
+		"subfusil", "asalto", "lanzadiscos":
 			_cue = { 0.16: "cargador_fuera", 0.6: "cargador_dentro", 0.8: "corredera" }
 		"cerrojo":
 			_cue = { 0.08: "cerrojo_mano", 0.35: "cartucho", 0.55: "cartucho", 0.88: "cerrojo_mano" }
@@ -327,6 +366,12 @@ func _stab() -> void:
 		audio.at("carne", p, -4.0)
 		fx.burst("pluma" if bool(best.spec.air) else "pelo", p, -forward(), 0.6)
 		game.hurt(best, float(D.KNIFE.dmg), "", "cuchillo")
+
+
+## Mascar el chicle del bolsillo.
+func chew() -> void:
+	if game.state != "fin" and arms.busy in ["", "tabla"] and game.shop.chew(game):
+		arms.act("chicle", 0.7)
 
 
 func grenade() -> void:
@@ -386,7 +431,7 @@ func _use(dt: float) -> void:
 		if not o.is_empty() and not bool(o.get("done", false)):
 			_used = true
 			if game.buy(o):
-				arms.act("cambio", 0.5)
+				arms.act("boton" if o.kind in ["luz", "trampa", "chicles", "mejora"] else "cambio", 0.5)
 	_use_was = want.use
 	var fix: bool = want.use and not _used and window >= 0 and not game.repair_todo(window).is_empty() and arms.busy in ["", "tabla"]
 	if fix:

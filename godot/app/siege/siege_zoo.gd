@@ -1,4 +1,4 @@
-## Vista de prueba de los movimientos (capturas): --sp=tigre --what=andar|ataques. No sale en la app.
+## Vista de prueba de los movimientos (capturas): --sp=tigre --what=andar|ataques|nuevos. No sale en la app.
 extends Node3D
 
 const D = preload("res://core/siege/siege_data.gd")
@@ -20,7 +20,7 @@ func _ready() -> void:
 	var gap := maxf(maxf(size.y, size.x) * 1.35, 1.0)
 	if bool(D.SPECIES[sp].air):
 		gap = size.z * 0.95
-	var rows: Array = D.SPECIES[sp].attacks if what == "ataques" else ["0.8", "2.0", "4.5"]
+	var rows: Array = D.SPECIES[sp].attacks if what == "ataques" else (["coletazo" if sp.begins_with("veloci") else ("cabezazo" if sp == "casuario" else "aletazo"), "alarde", "ventana", "cojea", "cae"] if what == "nuevos" else ["0.8", "2.0", "4.5"])
 	var cache := {}
 	for r in rows.size():
 		for c in 6:
@@ -30,7 +30,27 @@ func _ready() -> void:
 			var pivot := Node3D.new()
 			add_child(pivot)
 			pivot.add_child(a.root)
-			if what == "ataques":
+			if what == "nuevos":
+				var k := float(c) / 5.0
+				match r:
+					0:
+						m.apply(0.0, 1.0, 0.0, rows[0], [0.0, 0.55, 0.98, 1.3, 1.9, 2.6][c], 0.0, 3.0)
+					1:
+						m.roar = minf(k * 2.0, 1.0)
+						m.apply(0.0, 1.0 + k, 0.0, "", 0.0, 0.0, 3.0)
+					2:
+						m.vault = k
+						m.apply(0.0, 1.0, 2.0, "", 0.0, 0.0, 3.0)
+					3:
+						m.limp = 1.0
+						for q in 40:
+							m.apply(0.01, 1.0, 1.4, "", 0.0, 0.0, 3.0)
+						m.phase = k
+						m.apply(0.0, 1.0, 1.4, "", 0.0, 0.0, 3.0)
+					4:
+						m.style = c % 3
+						m.apply(0.0, 1.0, 1.0, "", 0.0, 0.5 if c < 3 else 1.0, 3.0)
+			elif what == "ataques":
 				m.flap = 0.2
 				m.apply(0.0, 1.0, 0.0, D.ATTACKS[rows[r]].anim, [0.0, 0.55, 0.98, 1.3, 1.9, 2.6][c], 0.0, 3.0)
 			else:

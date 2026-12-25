@@ -10,6 +10,14 @@ static func is_hunt(r: int) -> bool:
 	return r > 0 and r % D.HUNT_EVERY == 0
 
 
+## La especie del alfa de la ronda, o «» si no toca: la más fuerte que ya haya salido, y por turnos.
+static func alpha(r: int) -> String:
+	if r < int(D.ALPHA.from) or r % int(D.ALPHA.every) != 0 or is_hunt(r):
+		return ""
+	var opts: Array = ["velociraptor", "casuario", "tigre", "oso", "velociraptor_pelicula"].filter(func(s: String) -> bool: return int(D.SPECIES[s].from) <= r)
+	return opts[opts.size() - 1 - (r / int(D.ALPHA.every)) % mini(opts.size(), 2)]
+
+
 ## Animales de la ronda r (1, 2, …).
 static func count(r: int) -> int:
 	if is_hunt(r):
@@ -86,7 +94,7 @@ static func pick_tier(r: int, x: float) -> int:
 	return 0
 
 
-## Lo nuevo de la ronda, para anunciarlo: { species: [ids], tier: índice o -1, hunt }.
+## Lo nuevo de la ronda, para anunciarlo: { species: [ids], tier: índice o -1, hunt, alpha }.
 static func news(r: int) -> Dictionary:
 	var sp: Array = []
 	for id: String in D.SPECIES:
@@ -96,4 +104,4 @@ static func news(r: int) -> Dictionary:
 	for i in D.TIERS.size():
 		if i > 0 and int(D.TIERS[i].from) == r:
 			t = i
-	return { "species": sp, "tier": t, "hunt": is_hunt(r) }
+	return { "species": sp, "tier": t, "hunt": is_hunt(r), "alpha": alpha(r) }

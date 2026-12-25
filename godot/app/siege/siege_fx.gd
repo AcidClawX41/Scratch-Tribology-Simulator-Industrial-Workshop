@@ -5,9 +5,16 @@ extends Node3D
 const POOL := 26
 const HOLES := 48
 const TRACERS := 12
+const ARCS := 8
+const SHELLS := 14
+const DISCS := 8
+const Gun = preload("res://app/siege/siege_gun.gd")
 
 ## Lo que salta de cada material: color, forma (astilla larga o esquirla), si brilla y cuánto pesa.
 const DEBRIS := {
+	"abs": { "col": "#C9D3DA", "chip": true }, "chapa": { "col": "#FFC98A", "spark": 0.7 }, "cobre": { "col": "#F0A07C", "spark": 0.2 },
+	"vidrio": { "col": "#BFEFE6", "glass": true }, "incendiaria": { "col": "#FF7A2A", "spark": 1.4 }, "helada": { "col": "#A8E8FF", "glass": true },
+	"electrica": { "col": "#8FB0FF", "spark": 1.6 }, "explosiva": { "col": "#FFD166", "spark": 1.2 }, "humo": { "col": "#8A8782", "dust": true },
 	"pino": { "col": "#D9B07A", "long": true }, "roble": { "col": "#9A6C41", "long": true }, "aluminio": { "col": "#D6DCE2", "spark": 0.3 },
 	"inox": { "col": "#FFD08A", "spark": 1.0 }, "cuarzo": { "col": "#E9F4F6", "glass": true }, "zafiro": { "col": "#5F8FFF", "glass": true },
 	"diamante": { "col": "#F4FAFF", "glass": true }, "pared": { "col": "#A79C8E", "dust": true }, "pluma": { "col": "#7B6248", "soft": true },
@@ -19,6 +26,13 @@ var _holes: Array = []
 var _hole_n := 0
 var _tr: Array = []
 var _tr_n := 0
+var tink := Callable()  # (punto): el casquillo al tocar el suelo
+var _arcs: Array = []
+var _arc_n := 0
+var _shells: Array = []
+var _shell_n := 0
+var _discs: Array = []
+var _disc_n := 0
 var _flash: OmniLight3D
 var _flash_q: MeshInstance3D
 var _flash_t := 0.0
@@ -67,6 +81,41 @@ func _ready() -> void:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(m)
 		_tr.append([m, 0.0, mt])
+	for i in ARCS:
+		var m := MeshInstance3D.new()
+		var mt := StandardMaterial3D.new()
+		mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mt.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.material_override = mt
+		m.visible = false
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+		_arcs.append([m, 0.0])
+	for i in DISCS:
+		var m := MeshInstance3D.new()
+		m.mesh = Gun.disc_mesh()
+		m.visible = false
+		add_child(m)
+		_discs.append({ "n": m, "from": Vector3.ZERO, "to": Vector3.ZERO, "t": 0.0, "s": 1.0 })
+	var brass := StandardMaterial3D.new()
+	brass.albedo_color = Color("#d0a24c")
+	brass.metallic = 0.9
+	brass.roughness = 0.28
+	var case_m := CylinderMesh.new()
+	case_m.top_radius = 0.0045
+	case_m.bottom_radius = 0.005
+	case_m.height = 0.026
+	case_m.radial_segments = 8
+	case_m.rings = 1
+	case_m.material = brass
+	for i in SHELLS:
+		var m := MeshInstance3D.new()
+		m.mesh = case_m
+		m.visible = false
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+		_shells.append({ "n": m, "p": Vector3.ZERO, "v": Vector3.ZERO, "t": 0.0, "floor": 0.0, "hits": 0 })
 	_flash = OmniLight3D.new()
 	_flash.light_color = Color(1.0, 0.75, 0.42)
 	_flash.omni_range = 7.0
@@ -227,6 +276,88 @@ func tracer(from: Vector3, to: Vector3) -> void:
 	t[1] = 0.05
 
 
+## Un arco eléctrico: una línea quebrada que dura un parpadeo.
+func arc(from: Vector3, to: Vector3, c := Color(0.6, 0.75, 1.0)) -> void:
+	var m: MeshInstance3D = _arcs[_arc_n][0]
+	_arcs[_arc_n][1] = 0.16
+	_arc_n = (_arc_n + 1) % ARCS
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var side := (to - from).cross(Vector3.UP).normalized()
+	var a := from
+	for i in range(1, 8):
+		var b := from.lerp(to, float(i) / 7.0) + (Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.14 if i < 7 else Vector3.ZERO)
+		for w: Vector3 in [side * 0.012, Vector3.UP * 0.012]:
+			for q: Vector3 in [a - w, a + w, b + w, a - w, b + w, b - w]:
+				im.surface_add_vertex(q)
+		a = b
+	im.surface_end()
+	m.mesh = im
+	(m.material_override as StandardMaterial3D).albedo_color = c
+	m.visible = true
+
+
+## Un disco de corte que cruza el aire y se queda clavado.
+func disc(from: Vector3, to: Vector3) -> void:
+	var q: Dictionary = _discs[_disc_n]
+	_disc_n = (_disc_n + 1) % DISCS
+	q.from = from
+	q.to = to
+	q.t = 0.0
+	q.s = maxf(from.distance_to(to) / 55.0, 0.03)
+	var n: MeshInstance3D = q.n
+	n.visible = true
+	n.position = from
+
+
+func _discs_step(dt: float) -> void:
+	for q: Dictionary in _discs:
+		var n: MeshInstance3D = q.n
+		if not n.visible:
+			continue
+		q.t = float(q.t) + dt
+		var k := minf(float(q.t) / float(q.s), 1.0)
+		n.position = (q.from as Vector3).lerp(q.to, k)
+		if k < 1.0:
+			n.rotate_y(dt * 70.0)
+		n.visible = float(q.t) < 5.0
+
+
+## Un casquillo que sale por la ventana del arma y rebota.
+func shell(p: Vector3, v: Vector3, big := false) -> void:
+	var q: Dictionary = _shells[_shell_n]
+	_shell_n = (_shell_n + 1) % SHELLS
+	q.p = p
+	q.v = v
+	q.t = 2.4
+	q.floor = p.y - 1.45
+	q.hits = 0
+	(q.n as MeshInstance3D).scale = Vector3.ONE * (1.7 if big else 1.0)
+	(q.n as MeshInstance3D).visible = true
+
+
+func _shells_step(dt: float) -> void:
+	for q: Dictionary in _shells:
+		if float(q.t) <= 0.0:
+			continue
+		q.t = float(q.t) - dt
+		var n: MeshInstance3D = q.n
+		if int(q.hits) < 3:
+			q.v = (q.v as Vector3) + Vector3(0, -9.8, 0) * dt
+			q.p = (q.p as Vector3) + (q.v as Vector3) * dt
+			n.rotate_x(dt * 19.0)
+			n.rotate_z(dt * 11.0)
+			if (q.p as Vector3).y < float(q.floor) + 0.01:
+				q.p = Vector3(q.p.x, float(q.floor) + 0.01, q.p.z)
+				q.v = Vector3(q.v.x * 0.45, absf(q.v.y) * 0.32, q.v.z * 0.45)
+				q.hits = int(q.hits) + 1
+				if int(q.hits) == 1 and tink.is_valid():
+					tink.call(q.p)
+		n.position = q.p
+		if float(q.t) <= 0.0:
+			n.visible = false
+
+
 func hole(p: Vector3, n: Vector3) -> void:
 	var m: MeshInstance3D = _holes[_hole_n]
 	_hole_n = (_hole_n + 1) % HOLES
@@ -252,6 +383,12 @@ func _process(dt: float) -> void:
 	_boom.light_energy = 9.0 * _boom_t / 0.4
 	_boom_q.visible = _boom_t > 0.0
 	_boom_q.scale = Vector3.ONE * (0.3 + 1.0 * (1.0 - _boom_t / 0.4)) if _boom_t > 0.0 else Vector3.ONE * 0.01
+	_shells_step(dt)
+	_discs_step(dt)
+	for q: Array in _arcs:
+		if float(q[1]) > 0.0:
+			q[1] = float(q[1]) - dt
+			(q[0] as MeshInstance3D).visible = float(q[1]) > 0.0
 	for t: Array in _tr:
 		if float(t[1]) > 0.0:
 			t[1] = float(t[1]) - dt

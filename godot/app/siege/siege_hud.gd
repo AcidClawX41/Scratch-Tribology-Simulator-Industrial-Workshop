@@ -5,6 +5,7 @@ extends Control
 const D = preload("res://core/siege/siege_data.gd")
 const Game = preload("res://core/siege/siege_game.gd")
 const Player = preload("res://app/siege/siege_player.gd")
+const Shop = preload("res://core/siege/siege_shop.gd")
 const Palette = preload("res://app/theme/palette.gd")
 
 const RED := Color("#E2574C")
@@ -27,6 +28,7 @@ var _mark := [false, false]
 var _slashes: Array = []
 var _banner := ["", "", 0.0]
 var _toast := ["", 0.0, CREAM]
+var _note: Array = [{}, 0.0]  # la hoja del cuaderno que se lee
 var _round_t := 0.0
 var _last_points := 0
 var _font: Font
@@ -47,6 +49,7 @@ func bind(g: Game, p: Player) -> void:
 	_pts.clear()
 	_banner = ["", "", 0.0]
 	_toast = ["", 0.0, CREAM]
+	_note = [{}, 0.0]
 
 
 func mark(kill: bool, crit: bool) -> void:
@@ -66,21 +69,54 @@ func on(ev: Dictionary) -> void:
 				sub = "Llega: " + ", ".join((news.species as Array).map(func(s: String) -> String: return String(D.SPECIES[s].name).to_lower()))
 			if int(news.get("tier", -1)) > 0:
 				sub += (" · " if sub != "" else "") + "garras de " + String(D.tier(news.tier).name).to_lower()
+			if String(news.get("alpha", "")) != "":
+				sub += (" · " if sub != "" else "") + "ronda de alfa"
 			_banner = ["Ronda %d" % int(ev.n), sub, 4.2]
 		"ronda_fin":
 			_banner = ["Ronda superada", "Repara, compra y respira", 3.0]
 		"herida":
 			_slash(ev)
 		"compra":
-			var o: Dictionary = ev.o
-			if o.kind == "tabla":
-				say("Ahora refuerzas con %s" % String(D.BOARDS[o.board].name).to_lower(), MINT)
-			elif o.kind != "puerta":
-				say(String(o.text), MINT)
+			_bought(ev.o)
+		"alfa":
+			_banner = ["%s alfa" % ev.e.spec.name, "Más grande, más dura y con mejores garras. Suelta premio.", 4.0]
+		"nota":
+			_note = [D.NOTES[ev.i], 11.0]
+			say("Cuaderno completo: +%s" % money(D.NOTES_PRIZE) if bool(ev.all) else "Hoja %d de %d" % [int(ev.n), D.NOTES.size()], CREAM)
+		"chicle":
+			var g: Dictionary = Shop.GUMS[ev.id]
+			say("%s: %s" % [g.name, String(g.note).trim_suffix(".").to_lower()], Color(String(g.col)))
+		"trampa_fin":
+			say("%s: se para" % D.TRAPS[ev.id].name, CREAM)
+		"quema":
+			say("¡Sal de la trampa!", RED)
 		"sin_puntos":
 			say("Te faltan %s puntos" % money(int(ev.price) - game.points), RED)
 		"premio_cogido":
 			say(String(D.DROPS[ev.id].name), Color(String(D.DROPS[ev.id].col)))
+
+
+func _bought(o: Dictionary) -> void:
+	match String(o.kind):
+		"puerta":
+			pass
+		"tabla":
+			say("Ahora refuerzas con %s" % String(D.BOARDS[o.board].name).to_lower(), MINT)
+		"luz":
+			_banner = ["Hay corriente", "Trampas, banco del armero y prensa, en marcha", 3.5]
+		"marco":
+			say("%s, nivel %d" % [Shop.FRAMES[o.level].name, int(o.level) + 1], MINT)
+		"banco":
+			say(game.weapon_name(game.weapon()), MINT)
+		"prensa":
+			say(Shop.ROUNDS[o.got].name, Color(String(Shop.ROUNDS[o.got].col)))
+		"chicles":
+			var g: Dictionary = Shop.GUMS[o.got]
+			say("%s. %s" % [g.name, g.note], Color(String(g.col)))
+		"sorpresa":
+			say(String(D.WEAPONS[o.got].name), MINT)
+		_:
+			say(String(o.text), MINT)
 
 
 func say(t: String, c := CREAM) -> void:
@@ -116,6 +152,7 @@ func _process(dt: float) -> void:
 	_mark_t = maxf(_mark_t - dt, 0.0)
 	_round_t = maxf(_round_t - dt, 0.0)
 	_banner[2] = maxf(float(_banner[2]) - dt, 0.0)
+	_note[1] = maxf(float(_note[1]) - dt, 0.0)
 	_toast[1] = maxf(float(_toast[1]) - dt, 0.0)
 	if game.points != _last_points:
 		_pts.append([game.points - _last_points, 1.0])
@@ -179,6 +216,10 @@ func _draw() -> void:
 	_text(Vector2(rgt, ay - 42.0 * k), game.weapon_name(w), int(15 * k), Color(MINT if w.forged else CREAM, 0.9), HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in game.grenades:
 		draw_circle(Vector2(rgt - 150.0 * k - float(i) * 17.0 * k, ay - 8.0 * k), 5.5 * k, Color(MINT, 0.85))
+	if String(w.get("fx", "")) != "":
+		_text(Vector2(rgt, ay + 17.0 * k), Shop.ROUNDS[w.fx].name, int(13 * k), Color(String(Shop.ROUNDS[w.fx].col)), HORIZONTAL_ALIGNMENT_RIGHT)
+	_draw_gum(rgt, ay - 66.0 * k if not touch else ay + 42.0 * k, k)
+	_draw_alpha(s, k)
 	_draw_life(lft, bot if not touch else top + 92.0 * k, k)
 	_draw_perks(lft, (bot - 100.0 * k) if not touch else top + 122.0 * k, k)
 	_draw_prompt(s, k)
@@ -188,8 +229,56 @@ func _draw() -> void:
 		_text(Vector2(s.x * 0.5, s.y * 0.23 + 32.0 * k), _banner[1], int(19 * k), Color(CREAM, a), HORIZONTAL_ALIGNMENT_CENTER)
 	if float(_toast[1]) > 0.0:
 		_text(Vector2(s.x * 0.5, s.y * 0.34), _toast[0], int(20 * k), Color(_toast[2] as Color, clampf(float(_toast[1]) * 2.0, 0.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER)
+	_draw_note(s, k)
 	if touch:
 		_draw_pads()
+
+
+## El chicle del bolsillo.
+func _draw_gum(x: float, y: float, k: float) -> void:
+	if game.shop.gum == "" and not game.shop.half:
+		return
+	if game.shop.half:
+		_text(Vector2(x, y - (24.0 * k if game.shop.gum != "" else 0.0)), "Próxima compra, a mitad", int(14 * k), CREAM, HORIZONTAL_ALIGNMENT_RIGHT)
+	if game.shop.gum == "":
+		return
+	var g: Dictionary = Shop.GUMS[game.shop.gum]
+	var c := Color(String(g.col))
+	draw_circle(Vector2(x - 9.0 * k, y - 5.0 * k), 9.0 * k, Color(0, 0, 0, 0.5))
+	draw_circle(Vector2(x - 9.0 * k, y - 5.0 * k), 7.5 * k, c)
+	draw_circle(Vector2(x - 11.5 * k, y - 7.5 * k), 2.0 * k, Color(1, 1, 1, 0.7))
+	var hint := "" if touch or game.shop.gum == "regaliz" else ("[F] " if keys else "[RB] ")
+	_text(Vector2(x - 24.0 * k, y), hint + String(g.name), int(15 * k), c, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+## La vida del alfa, mientras viva.
+func _draw_alpha(s: Vector2, k: float) -> void:
+	for e: RefCounted in game.enemies:
+		if e.alpha and e.alive():
+			var w := minf(420.0 * k, s.x * 0.5)
+			var at := Vector2(s.x * 0.5 - w * 0.5, insets.y + 92.0 * k)
+			_text(Vector2(s.x * 0.5, at.y - 6.0 * k), "%s alfa · garras de %s" % [e.spec.name, String(D.tier(e.tier).name).to_lower()], int(15 * k), CREAM, HORIZONTAL_ALIGNMENT_CENTER)
+			draw_rect(Rect2(at - Vector2(2, 2), Vector2(w + 4, 8.0 * k + 4)), Color(0, 0, 0, 0.55))
+			draw_rect(Rect2(at, Vector2(w * clampf(e.hp / e.hp_max, 0.0, 1.0), 8.0 * k)), RED)
+			return
+
+
+## Una hoja del cuaderno, a un lado y sin parar la partida.
+func _draw_note(s: Vector2, k: float) -> void:
+	if float(_note[1]) <= 0.0:
+		return
+	var a := clampf(float(_note[1]) * 1.5, 0.0, 1.0) * clampf((11.0 - float(_note[1])) * 4.0, 0.0, 1.0)
+	var n: Dictionary = _note[0]
+	var w := minf(330.0 * k, s.x * 0.42)
+	var px := int(15 * k)
+	var h := _font.get_multiline_string_size(n.text, HORIZONTAL_ALIGNMENT_LEFT, w - 32.0 * k, px).y
+	var at := Vector2(insets.x + 22.0 * k, s.y * (0.24 if not touch else 0.36))
+	draw_rect(Rect2(at + Vector2(4, 5) * k, Vector2(w, h + 58.0 * k)), Color(0, 0, 0, 0.35 * a))
+	draw_rect(Rect2(at, Vector2(w, h + 58.0 * k)), Color(0.93, 0.89, 0.77, 0.96 * a))
+	draw_rect(Rect2(at + Vector2(0, 0), Vector2(5.0 * k, h + 58.0 * k)), Color(0.72, 0.22, 0.18, 0.8 * a))
+	var ink := Color(0.16, 0.12, 0.09, a)
+	draw_string(_font, at + Vector2(18.0 * k, 26.0 * k), n.title, HORIZONTAL_ALIGNMENT_LEFT, w - 30.0 * k, int(17 * k), Color(0.55, 0.13, 0.1, a))
+	draw_multiline_string(_font, at + Vector2(18.0 * k, 48.0 * k), n.text, HORIZONTAL_ALIGNMENT_LEFT, w - 32.0 * k, px, -1, ink)
 
 
 func _draw_life(x: float, y: float, k: float) -> void:
@@ -202,21 +291,22 @@ func _draw_life(x: float, y: float, k: float) -> void:
 
 
 func _draw_perks(x: float, y: float, k: float) -> void:
-	var col := { "placas": RED, "manos": Color("#4aa3df"), "botas": Color("#e2b33c"), "cafe": Color("#7ac46a") }
 	var i := 0
 	for id: String in game.perks:
 		var c := Vector2(x + 13.0 * k + float(i) * 32.0 * k, y - 8.0 * k)
 		draw_circle(c, 13.0 * k, Color(0, 0, 0, 0.55))
-		draw_circle(c, 11.0 * k, col[id])
+		draw_circle(c, 11.0 * k, Color(String(D.PERKS[id].col)))
 		_text(c + Vector2(0, 5.5 * k), String(D.PERKS[id].name).left(1), int(15 * k), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+		for n in int(game.perks[id]):
+			draw_circle(c + Vector2(-6.0 + 6.0 * float(n), 15.5) * k, 2.2 * k, CREAM)
 		i += 1
 	# el material con el que se refuerza
 	var b: Dictionary = D.board(game.board_mat)
 	_text(Vector2(x + float(i) * 32.0 * k, y - 3.0 * k), "Tablas: %s" % String(b.name).to_lower(), int(15 * k), Color(CREAM, 0.95))
 	var j := 0
 	for id: String in game.power:
-		_text(Vector2(size.x * 0.5, insets.y + 30.0 * k + float(j) * 22.0 * k), "%s · %d s" % [D.DROPS[id].name, int(ceil(float(game.power[id])))], int(17 * k),
-			Color(String(D.DROPS[id].col)), HORIZONTAL_ALIGNMENT_CENTER)
+		_text(Vector2(size.x * 0.5, insets.y + 30.0 * k + float(j) * 22.0 * k), "%s · %d s" % [Shop.info(id).name, int(ceil(float(game.power[id])))], int(17 * k),
+			Color(String(Shop.info(id).col)), HORIZONTAL_ALIGNMENT_CENTER)
 		j += 1
 
 
@@ -242,11 +332,13 @@ func _draw_prompt(s: Vector2, k: float) -> void:
 	var use := "Usar" if touch else ("E" if keys else "A")
 	var o := game.offer(player.global_position)
 	if not o.is_empty():
-		if bool(o.get("done", false)):
-			_text(Vector2(s.x * 0.5, y), "%s: ya lo tienes" % o.text, int(18 * k), Color(CREAM, 0.6), HORIZONTAL_ALIGNMENT_CENTER)
+		if String(o.get("off", "")) != "":
+			_text(Vector2(s.x * 0.5, y), "%s: %s" % [o.text, o.off], int(18 * k), Color(CREAM, 0.7), HORIZONTAL_ALIGNMENT_CENTER)
+		elif bool(o.get("done", false)):
+			_text(Vector2(s.x * 0.5, y), "%s: %s" % [o.text, "ya no se puede subir más" if o.kind in ["banco", "mejora"] else "ya lo tienes"], int(18 * k), Color(CREAM, 0.6), HORIZONTAL_ALIGNMENT_CENTER)
 		else:
 			var ok: bool = game.points >= int(o.price)
-			_text(Vector2(s.x * 0.5, y), "[%s]  %s · %s" % [use, o.text, money(int(o.price))], int(21 * k), MINT if ok else RED, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(Vector2(s.x * 0.5, y), "[%s]  %s%s" % [use, o.text, " · " + money(int(o.price)) if int(o.price) > 0 else ""], int(21 * k), MINT if ok else RED, HORIZONTAL_ALIGNMENT_CENTER)
 			if String(o.get("note", "")) != "":
 				_text(Vector2(s.x * 0.5, y + 24.0 * k), o.note, int(15 * k), Color(CREAM, 0.8), HORIZONTAL_ALIGNMENT_CENTER)
 		return
@@ -318,7 +410,8 @@ func layout_pads() -> void:
 		"fire": [Vector2(r - 88 * k, b - 118 * k), 44 * k, "Fuego"], "ads": [Vector2(r - 192 * k, b - 74 * k), 32 * k, "Mira"],
 		"reload": [Vector2(r - 48 * k, b - 208 * k), 28 * k, "Cargar"], "swap": [Vector2(r - 122 * k, b - 226 * k), 28 * k, "Arma"],
 		"use": [Vector2(r - 202 * k, b - 160 * k), 34 * k, "Usar"], "knife": [Vector2(r - 282 * k, b - 60 * k), 27 * k, "Filo"],
-		"nade": [Vector2(r - 282 * k, b - 130 * k), 27 * k, "Granada"], "pause": [Vector2(size.x * 0.5, insets.y + 26 * k), 20 * k, "II"] }
+		"nade": [Vector2(r - 282 * k, b - 130 * k), 27 * k, "Granada"],
+		"gum": [Vector2(r - 282 * k, b - 200 * k), 27 * k, "Chicle"], "pause": [Vector2(size.x * 0.5, insets.y + 26 * k), 20 * k, "II"] }
 
 
 func pad_at(p: Vector2) -> String:
@@ -331,6 +424,8 @@ func pad_at(p: Vector2) -> String:
 func _draw_pads() -> void:
 	layout_pads()
 	for id: String in pads:
+		if id == "gum" and game.shop.gum in ["", "regaliz"]:
+			continue
 		var c: Vector2 = pads[id][0]
 		var r: float = pads[id][1]
 		draw_circle(c, r, Color(0, 0, 0, 0.32))

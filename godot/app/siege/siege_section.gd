@@ -20,6 +20,7 @@ const TOP := 5
 var settings_path := ""
 var opts := { "sens": 1.0, "fov": 74.0, "invert": false, "quality": 2 }
 var records: Array = []
+var notes: Array = []  # las hojas del cuaderno encontradas en cualquier partida
 var menu: Menu
 var hud: Hud
 var play: Play
@@ -73,6 +74,7 @@ func build() -> void:
 	menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	menu.opts = opts
 	menu.records = records
+	menu.notes = notes
 	menu.play.connect(start)
 	menu.resume.connect(resume)
 	menu.quit_game.connect(finish)
@@ -207,6 +209,9 @@ func add_record(r: Dictionary) -> void:
 
 func _on_said(ev: Dictionary) -> void:
 	hud.on(ev)
+	if ev.k == "nota" and not notes.has(int(ev.i)):
+		notes.append(int(ev.i))
+		_save()
 	if ev.k == "fin":
 		_over_t = 2.2
 
@@ -284,6 +289,10 @@ func _input(e: InputEvent) -> void:
 				play.player.knife()
 			KEY_G:
 				play.player.grenade()
+			KEY_3:
+				play.player.swap(2)
+			KEY_F:
+				play.player.chew()
 			_:
 				return
 	elif e is InputEventJoypadButton and e.pressed:
@@ -298,6 +307,8 @@ func _input(e: InputEvent) -> void:
 				play.player.knife()
 			JOY_BUTTON_LEFT_SHOULDER:
 				play.player.grenade()
+			JOY_BUTTON_RIGHT_SHOULDER:
+				play.player.chew()
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -346,6 +357,8 @@ func _tap(id: String) -> void:
 			play.player.knife()
 		"nade":
 			play.player.grenade()
+		"gum":
+			play.player.chew()
 		"pause":
 			pause()
 
@@ -389,6 +402,11 @@ func _load() -> void:
 	opts.fov = clampf(float(cfg.get_value(FILE_SECTION, "fov", opts.fov)), 60.0, 100.0)
 	opts.invert = bool(cfg.get_value(FILE_SECTION, "invert", false))
 	opts.quality = clampi(int(cfg.get_value(FILE_SECTION, "quality", opts.quality)), 0, 2)
+	var found: Variant = cfg.get_value(FILE_SECTION, "notes", [])
+	if found is Array:
+		for x: Variant in found:
+			if x is int and int(x) >= 0 and int(x) < Menu.D.NOTES.size() and not notes.has(x):
+				notes.append(x)
 	var r: Variant = cfg.get_value(FILE_SECTION, "records", [])
 	if r is Array:
 		for x: Variant in r:
@@ -403,4 +421,5 @@ func _save() -> void:
 	for k: String in ["sens", "fov", "invert", "quality"]:
 		cfg.set_value(FILE_SECTION, k, opts[k])
 	cfg.set_value(FILE_SECTION, "records", records)
+	cfg.set_value(FILE_SECTION, "notes", notes)
 	SettingsFile.store(cfg, settings_path)
