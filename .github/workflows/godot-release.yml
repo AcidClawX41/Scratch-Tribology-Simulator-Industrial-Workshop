@@ -27,6 +27,7 @@ on:
     branches: ["ci/release"]
   workflow_dispatch:
 
+# Ubuntu fijado a 24.04: ubuntu-latest cambia solo de versión y con él los textos de «file» que se comprueban aquí
 permissions:
   contents: write
 
@@ -52,7 +53,7 @@ jobs:
     # En un repositorio privado los minutos de Actions salen del cupo de la cuenta (y los de macOS cuentan diez veces):
     # ahí solo se compila si se lanza a mano («Run workflow»). En el público, como siempre (etiquetas v2* y ci/release)
     if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
       id: ${{ steps.release.outputs.id }}
@@ -139,7 +140,7 @@ jobs:
   exportar:
     name: Exportar con Godot (cinco plataformas)
     needs: draft
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
 
@@ -254,14 +255,15 @@ jobs:
           curl -fsSL --retry 3 -o "$lic/GODOT-COPYRIGHT.txt" "$raw/COPYRIGHT.txt"
           ls -la "$lic"
 
+      # Sin «grep -q»: corta la tubería al primer acierto y, con pipefail, el paso falla si la lista es larga
       - name: Comprobar lo exportado
         run: |
           cd "$RUNNER_TEMP/export"
           file linux/* windows/* macos/* android/*
-          file linux/TribologySimulatorWorkshop.x86_64 | grep -q "ELF 64-bit LSB executable, x86-64"
-          file windows/TribologySimulatorWorkshop.exe | grep -q "PE32+ executable (GUI) x86-64"
-          unzip -l macos/TribologySimulatorWorkshop.zip | grep -q "Contents/_CodeSignature/CodeResources"
-          unzip -l android/TribologySimulatorWorkshop.apk | grep -q "AndroidManifest.xml"
+          file linux/TribologySimulatorWorkshop.x86_64 | grep "ELF 64-bit LSB executable, x86-64" > /dev/null
+          file windows/TribologySimulatorWorkshop.exe | grep -E "PE32\+ executable.*\(GUI\),? x86-64" > /dev/null
+          unzip -l macos/TribologySimulatorWorkshop.zip | grep "Contents/_CodeSignature/CodeResources" > /dev/null
+          unzip -l android/TribologySimulatorWorkshop.apk | grep "AndroidManifest.xml" > /dev/null
           test -f ios/TribologySimulatorWorkshop.xcodeproj/project.pbxproj
           du -sh ./*
 
@@ -302,7 +304,7 @@ jobs:
   linux:
     name: Linux · tar.gz, AppImage y .deb
     needs: [draft, exportar]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       VERSION: ${{ needs.draft.outputs.version }}
       # appimagetool 1.9.1 (AppImage/appimagetool), fijado por su SHA-256
@@ -437,7 +439,7 @@ jobs:
   windows:
     name: Windows · zip
     needs: [draft, exportar]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       VERSION: ${{ needs.draft.outputs.version }}
     steps:
@@ -454,8 +456,8 @@ jobs:
       - name: Zip y comprobación
         run: |
           exe="$RUNNER_TEMP/windows/TribologySimulatorWorkshop.exe"
-          file "$exe" | grep -q "PE32+ executable (GUI) x86-64"
-          strings -el "$exe" | grep -qxF "Tribology Simulator & Industrial Workshop"
+          file "$exe" | grep -E "PE32\+ executable.*\(GUI\),? x86-64" > /dev/null
+          strings -el "$exe" | grep -xF "Tribology Simulator & Industrial Workshop" > /dev/null
           d="$RUNNER_TEMP/zip/Tribology-Simulator-Industrial-Workshop"
           mkdir -p "$d" "$RUNNER_TEMP/out"
           cp "$exe" "$d/"
@@ -548,7 +550,7 @@ jobs:
   android:
     name: Android · APK
     needs: [draft, exportar]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       VERSION: ${{ needs.draft.outputs.version }}
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -674,7 +676,7 @@ jobs:
     name: Subir los archivos al borrador
     needs: [draft, linux, windows, macos, android, ios]
     if: ${{ !cancelled() && needs.draft.result == 'success' && github.ref_type == 'tag' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       VERSION: ${{ needs.draft.outputs.version }}
       RELEASE_ID: ${{ needs.draft.outputs.id }}
