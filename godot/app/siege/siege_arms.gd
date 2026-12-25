@@ -90,12 +90,12 @@ func _make_knife() -> Node3D:
 	var grip := StandardMaterial3D.new()
 	grip.albedo_color = Color(0.09, 0.08, 0.07)
 	var b := PrismMesh.new()
-	b.size = Vector3(0.032, 0.19, 0.005)
+	b.size = Vector3(0.03, 0.15, 0.005)
 	b.left_to_right = 0.2
 	b.material = steel
 	var mi := MeshInstance3D.new()
 	mi.mesh = b
-	mi.position.y = 0.155
+	mi.position.y = 0.135
 	mi.rotation.y = PI * 0.5
 	n.add_child(mi)
 	var h := CylinderMesh.new()

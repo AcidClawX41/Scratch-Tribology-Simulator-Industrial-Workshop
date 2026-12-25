@@ -48,6 +48,7 @@ in Spanish. The program is free, has no ads, collects no data and needs no netwo
 
 - [Biological tribology](#biological-tribology)
 - [Industrial workshop](#industrial-workshop)
+- [Siege mode](#siege-mode)
 - [For vocational training students and teachers](#for-vocational-training-students-and-teachers)
 - [Screenshots](#screenshots)
 - [The physics: models and equations](#the-physics-models-and-equations)
@@ -178,6 +179,22 @@ where to set it.</sub></td>
 30 s): the lathe, the angle grinder and the milling machine, with the machine sound generated from their real speeds.</p>
 
 ---
+
+## Siege mode
+
+A separate first-person game, for fun. You are a soldier locked in the workshop at night, and the lab's animals want in:
+owls and falcons first, then eagles, *Velociraptor*, cassowary, tiger and bear.
+
+- **The barricades obey the claw physics.** Each board has its material and thickness, and each strike leaves the mark the
+  model computes: scratches, tears or a hole right through. Pine lasts two tiger strikes; 12 mm aluminium stops keratin,
+  but not steel.
+- **Claws improve with the rounds**, from keratin to titanium, steel, tungsten carbide and diamond. You upgrade your
+  boards on the walls, from pine to diamond.
+- Seven firearms, a three-storey map, points, perks, and a menu with its own bestiary and material tables.
+
+Health, damage and prices are game numbers. Rules and architecture: [docs/ASEDIO.md](docs/ASEDIO.md) (Spanish).
+
+![Siege mode: broken boards in the entrance hall](docs/img/asedio-partida.jpg)
 
 ## For vocational training students and teachers
 

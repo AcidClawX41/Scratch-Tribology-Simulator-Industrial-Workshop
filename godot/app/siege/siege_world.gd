@@ -45,6 +45,8 @@ func build(q: int) -> void:
 		add_child(w)
 		w.setup(i)
 		windows.append(w)
+		if M.WINDOWS[i].room != "calderas":
+			_lamp_out(M.WINDOWS[i])
 	_make_doors()
 	_buys()
 	_props()
@@ -419,6 +421,20 @@ func _props() -> void:
 			_fire(p.p + Vector3(0, 0.88, 0), 1.0)
 		elif p.m == "forja":
 			_fire(p.p + Vector3(0, 0.82, 0), 0.75)
+
+
+## El farol de fuera de cada ventana: para ver quién rasca los tablones. Un foco hacia fuera, que no atraviesa la pared.
+func _lamp_out(w: Dictionary) -> void:
+	var out: Vector3 = w.out
+	var l := SpotLight3D.new()
+	l.light_color = Color(1.0, 0.86, 0.66)
+	l.light_energy = 0.9
+	l.spot_range = 6.0
+	l.spot_angle = 62.0
+	l.spot_attenuation = 0.9
+	l.shadow_enabled = false
+	add_child(l)
+	l.look_at_from_position((w.p as Vector3) + out * 0.35 + Vector3(0, 2.75, 0), (w.p as Vector3) + out * 1.7 + Vector3(0, 0.7, 0))
 
 
 func _omni(parent: Node3D, p: Vector3, c: Color, e: float, r: float, shadow: bool) -> OmniLight3D:

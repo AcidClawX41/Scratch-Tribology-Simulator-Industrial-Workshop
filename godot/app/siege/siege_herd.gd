@@ -6,10 +6,17 @@ const D = preload("res://core/siege/siege_data.gd")
 const Animal3D = preload("res://app/lab/animals/animal3d.gd")
 const AnimalArt = preload("res://app/lab/animals/animal_art.gd")
 const MovingCar = preload("res://core/lab/moving_car.gd")
+const M = preload("res://core/siege/siege_map.gd")
 const Moves = preload("res://app/siege/siege_moves.gd")
 
 const FADE_FROM := 1.5  # s tras caer: el cuerpo se deshace
 const FADE_S := 0.7
+## Lo que se arrima cada uno a los tablones (m) y a qué altura le queda la garra al golpear: medido con el modelo.
+const REACH := { "lechuza": [0.62, 0.69], "halcon": [0.62, 0.64], "buho": [0.5, 0.8], "buitre": [0.12, 0.9], "aguila": [0.54, 0.77],
+	"arpia": [0.55, 0.72], "velociraptor": [0.34, 1.37], "casuario": [0.12, 0.69], "tigre": [0.62, 0.72], "oso": [0.45, 1.11],
+	"velociraptor_pelicula": [0.0, 1.36] }
+## Los ojos encendidos: de ámbar a blanco azulado según el nivel de sus garras.
+const EYES := [Color(1.0, 0.5, 0.08), Color(1.0, 0.4, 0.06), Color(1.0, 0.26, 0.05), Color(1.0, 0.1, 0.06), Color(1.0, 0.1, 0.3), Color(0.75, 0.25, 1.0), Color(0.5, 0.8, 1.0)]
 const HEAD := { "ave": 0.13, "mamifero": 0.24, "corredora": 0.13, "teropodo": 0.17 }
 
 var quality := 2
@@ -58,7 +65,8 @@ func sync(dt: float, t: float, enemies: Array) -> void:
 			pivot.add_child(a.root)
 			var tier: Dictionary = D.tier(e.tier)
 			a.set_claws(e.tier == 0, String(tier.inlay), Color(String(tier.col)))
-			views[e.id] = { "a": a, "m": Moves.new(a, bool(e.spec.air), e.id), "pivot": pivot, "sp": e.sp, "off": Vector3.ZERO }
+			a.set_eye_glow(EYES[mini(int(e.tier), EYES.size() - 1)] * 2.6)
+			views[e.id] = { "a": a, "m": Moves.new(a, bool(e.spec.air), e.id), "pivot": pivot, "sp": e.sp, "up": 0.0, "lift": 0.0 }
 		_pose(dt, t, e, views[e.id])
 	for id: int in views.keys():
 		if not seen.has(id):
@@ -82,12 +90,37 @@ func _pose(dt: float, t: float, e: RefCounted, v: Dictionary) -> void:
 	var root: Node3D = v.a.root
 	root.position = m.root_off
 	root.rotation = m.root_rot
+	_climb(dt, e, v)
 	if bool(e.spec.air):
 		# la altura de vuelo es la del pecho
 		root.position.y -= size_of(e.sp).x * 0.45 * (1.0 - dead)
 	if e.phase == "cae":
 		var f := clampf((e.t - FADE_FROM) / FADE_S, 0.0, 1.0)
 		v.a.set_alpha(1.0 - f)
+
+
+## En la ventana, el animal se arrima hasta que la garra toca el tablón al que apunta. Los mamíferos se alzan sobre las patas
+## de atrás y los de dos patas bajas se encaraman al alféizar (por dentro no se les ven los pies).
+func _climb(dt: float, e: RefCounted, v: Dictionary) -> void:
+	v.up = move_toward(float(v.up), 1.0 if e.phase == "rompe" else 0.0, dt * 2.8)
+	var up := smoothstep(0.0, 1.0, float(v.up))
+	if up <= 0.0:
+		return
+	var s := size_of(e.sp)
+	var root: Node3D = v.a.root
+	var reach: Array = REACH[e.sp]
+	if e.phase == "rompe" and e.aim_board >= 0:
+		var y := M.WIN_SILL + (float(e.aim_board) + 0.5) * M.WIN_H / float(D.BOARDS_PER_WINDOW)
+		v.lift = lerpf(float(v.lift), clampf(y - float(reach[1]), 0.0, 1.0 if bool(e.spec.air) else 0.35), 1.0 - exp(-dt * 7.0))
+	if v.a.kind == "mamifero":
+		var a := asin(clampf((1.5 - s.x) / (s.y * 0.8), 0.0, 0.8)) * up
+		var hip := Vector3(-s.y * 0.3, 0, 0)
+		var turn := Basis(Vector3(0, 0, 1), a)
+		root.position = hip + turn * (root.position - hip)
+		root.basis = turn * root.basis
+	elif not bool(e.spec.air):
+		root.position.y += maxf(1.4 - s.x, 0.0) * up
+	root.position += Vector3(float(reach[0]), float(v.lift), 0) * up
 
 
 func hit(id: int) -> void:

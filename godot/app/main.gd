@@ -48,6 +48,7 @@ const ValueSlider = preload("res://app/common/value_slider.gd")
 const SETTINGS := "user://ajustes.cfg"
 const LAB_SCENE := "res://app/lab/lab_section.tscn"
 const TALLER_SCENE := "res://app/taller/taller_section.tscn"
+const SiegeCredits = preload("res://app/siege/siege_credits.gd")
 const SIEGE_SCENE := "res://app/siege/siege_section.tscn"
 const SCENES := { "bio": LAB_SCENE, "taller": TALLER_SCENE, "asedio": SIEGE_SCENE }
 const SECTIONS := [["bio", "Tribología biológica"], ["taller", "Taller industrial"], ["asedio", "Asedio"]]
@@ -783,6 +784,9 @@ func _fill_credits() -> void:
 	c.add_child(Ui.para("Textos completos en LICENSE y THIRD-PARTY-NOTICES.md. Sin red, sin telemetría: todo va dentro del programa.", "Note"))
 	c.add_child(Ui.sub_label("Emoji"))
 	c.add_child(Ui.para(EMOJI_CREDIT, "Body"))
+	c.add_child(Ui.sub_label("Modo asedio"))
+	c.add_child(Ui.para(SiegeCredits.TEXT, "Body"))
+	c.add_child(_text_block(SiegeCredits.ROCKETBOX_MIT))
 	var info := Engine.get_version_info()
 	c.add_child(Ui.sub_label("Motor"))
 	c.add_child(Ui.para("Hecho con Godot Engine %s (godotengine.org), con licencia MIT." % String(info.get("string", "")), "Body"))

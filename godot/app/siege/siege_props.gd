@@ -127,8 +127,12 @@ static func make(m: String) -> Node3D:
 			var coal := StandardMaterial3D.new()
 			coal.albedo_color = Color(0.05, 0.03, 0.03)
 			coal.emission_enabled = true
-			coal.emission = Color(1.0, 0.35, 0.08)
-			coal.emission_energy_multiplier = 1.6
+			coal.emission = Color.BLACK
+			coal.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
+			coal.emission_texture = _embers()
+			coal.emission_energy_multiplier = 1.5
+			coal.uv1_triplanar = true
+			coal.uv1_scale = Vector3(1.4, 1.4, 1.4)
 			_box(n, Vector3(1.25, 0.06, 0.95), Vector3(0, 0.79, 0.02), coal)
 		"yunque":
 			var iron := StandardMaterial3D.new()
@@ -141,3 +145,21 @@ static func make(m: String) -> Node3D:
 			_box(n, Vector3(0.46, 0.11, 0.17), Vector3(0, 0.74, 0), iron)
 			_cyl(n, 0.055, 0.24, Vector3(0.33, 0.75, 0), iron, Vector3(0, 0, PI * 0.5))
 	return n
+
+
+## Las brasas: carbones negros con las juntas al rojo.
+static func _embers() -> NoiseTexture2D:
+	var f := FastNoiseLite.new()
+	f.noise_type = FastNoiseLite.TYPE_CELLULAR
+	f.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+	f.frequency = 0.055
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.16, 0.4, 0.75])
+	g.colors = PackedColorArray([Color(1.0, 0.72, 0.25), Color(1.0, 0.3, 0.04), Color(0.28, 0.04, 0.01), Color(0.02, 0.005, 0.0)])
+	var t := NoiseTexture2D.new()
+	t.width = 256
+	t.height = 256
+	t.seamless = true
+	t.noise = f
+	t.color_ramp = g
+	return t

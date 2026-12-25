@@ -135,8 +135,10 @@ agentes (como mucho 2 a la vez):
   - la sustentación del ave con viento de cola usa v² sin signo: un ala con el aire por detrás sustenta mucho menos
     (estimación pendiente de fuente).
 
-- [ ] **Modo asedio (opcional).** Turno de noche en el taller contra animales zombis, con barricadas que aguantan lo que
-  dice la física de garras. Guion, reglas, arquitectura y fases en [ASEDIO.md](ASEDIO.md).
+- [x] **Modo asedio.** Juego aparte, en primera persona: aguantar rondas de animales del laboratorio en un taller de tres
+  plantas, con barricadas que aguantan lo que dice la física de garras. Reglas y arquitectura en [ASEDIO.md](ASEDIO.md).
+- [ ] **Asedio, por probar en aparatos de verdad:** fotogramas por segundo en Windows, Linux y Android, mandos táctiles y
+  mezcla de sonido.
 
 ## 1.x (Tauri y Expo)
 

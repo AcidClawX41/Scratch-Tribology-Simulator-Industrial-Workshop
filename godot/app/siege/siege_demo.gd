@@ -50,6 +50,13 @@ func _ready() -> void:
 				b.mat = g.board_mat
 	for i in sec.play.world.windows.size():
 		sec.play.world.windows[i].sync(g.windows[i], i)
+	if arg.has("sp"):  # --sp=tigre,oso --win=0 --tier=3: solo esas fieras, en esa ventana y las de al lado
+		g.state = "ronda"
+		g.to_spawn = 0
+		var i := 0
+		for id: String in String(arg.sp).split(","):
+			g.spawn(id, int(arg.get("tier", "0")), int(arg.get("win", "0")) + i)
+			i += 1
 	g.points = int(arg.get("pts", "500"))
 	_pose()
 	t0 = Time.get_ticks_msec()

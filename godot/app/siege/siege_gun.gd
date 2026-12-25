@@ -16,7 +16,7 @@ const INFO := {
 }
 
 ## La madera de estos dos originales es casi blanca y casi naranja: barniz de nogal.
-const TINT := { "recortada": Color(0.62, 0.46, 0.36), "asalto": Color(0.62, 0.52, 0.48) }
+const TINT := { "recortada": Color(0.62, 0.46, 0.36), "asalto": Color(0.52, 0.52, 0.56) }
 
 static var _mats := {}
 
@@ -37,13 +37,13 @@ static func _plain(key: String) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	if key == "madera":
 		m.albedo_texture = load("res://app/siege/tex/roble_c.jpg")
-		m.albedo_color = Color(0.62, 0.4, 0.26)
+		m.albedo_color = Color(0.46, 0.42, 0.42)
 		m.roughness = 0.5
 		m.uv1_triplanar = true
 		m.uv1_scale = Vector3(5, 1.2, 5)
 	else:
-		m.albedo_color = Color(0.085, 0.088, 0.095)
-		m.metallic = 0.75
+		m.albedo_color = Color(0.2, 0.205, 0.22)
+		m.metallic = 0.45
 		m.roughness = 0.42
 	_mats[key] = m
 	return m

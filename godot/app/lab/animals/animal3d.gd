@@ -531,6 +531,13 @@ func blink() -> void:
 			n.scale = Vector3(1.0, maxf(k, 0.05), 1.0)
 
 
+## Los ojos encendidos de un color (modo asedio); negro, como siempre.
+func set_eye_glow(c: Color) -> void:
+	for m: ShaderMaterial in _mats:
+		if m.shader == EYE:
+			m.set_shader_parameter("glow", Vector3(c.r, c.g, c.b))
+
+
 ## Opacidad de todo el animal (tramado ordenado por debajo de 1: sin materiales translúcidos).
 func set_alpha(a: float) -> void:
 	a = clampf(a, 0.0, 1.0)

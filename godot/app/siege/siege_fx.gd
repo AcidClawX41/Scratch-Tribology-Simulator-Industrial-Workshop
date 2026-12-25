@@ -11,7 +11,7 @@ const DEBRIS := {
 	"pino": { "col": "#D9B07A", "long": true }, "roble": { "col": "#9A6C41", "long": true }, "aluminio": { "col": "#D6DCE2", "spark": 0.3 },
 	"inox": { "col": "#FFD08A", "spark": 1.0 }, "cuarzo": { "col": "#E9F4F6", "glass": true }, "zafiro": { "col": "#5F8FFF", "glass": true },
 	"diamante": { "col": "#F4FAFF", "glass": true }, "pared": { "col": "#A79C8E", "dust": true }, "pluma": { "col": "#7B6248", "soft": true },
-	"pelo": { "col": "#5B4636", "soft": true }, "sangre": { "col": "#5E0F10", "dust": true } }
+	"pelo": { "col": "#5B4636", "soft": true }, "sangre": { "col": "#2E0707", "dust": true } }
 
 var _pool: Array = []
 var _next := 0
@@ -155,7 +155,7 @@ func _mesh(kind: String) -> Mesh:
 		out = q
 	elif d.has("long"):
 		var b := PrismMesh.new()
-		b.size = Vector3(0.014, 0.09, 0.008)
+		b.size = Vector3(0.009, 0.05, 0.005)
 		out = b
 	elif d.has("soft"):
 		var b := PrismMesh.new()
@@ -199,7 +199,7 @@ func burst(kind: String, p: Vector3, n: Vector3, k := 0.5) -> void:
 	c.angular_velocity_max = 500.0 if not dust else 40.0
 	c.particle_flag_rotate_y = not dust
 	c.scale_amount_min = 0.6
-	c.scale_amount_max = lerpf(1.0, 1.9, k)
+	c.scale_amount_max = lerpf(1.0, 1.5, k)
 	c.color = Color(1, 1, 1, 0.5) if dust else Color.WHITE
 	c.restart()
 	c.emitting = true

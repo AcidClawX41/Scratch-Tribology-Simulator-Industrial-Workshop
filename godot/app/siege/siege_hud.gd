@@ -160,8 +160,8 @@ func _draw() -> void:
 	var ry := bot if not touch else top + 44.0 * k
 	_text(Vector2(lft, ry), str(maxi(game.round_n, 1)), int(58 * k), rc)
 	var rest := game.left()
-	var sub := "quedan %d" % rest if game.state == "ronda" else "empieza en %d s" % int(ceil(game.clock))
-	_text(Vector2(lft, ry - 54.0 * k if not touch else ry + 22.0 * k), sub, int(15 * k), Color(CREAM, 0.8))
+	var sub := "quedan %d" % rest if game.state == "ronda" else ("empieza en %d s" % int(ceil(game.clock)) if game.state == "descanso" else "")
+	_text(Vector2(lft, ry - 54.0 * k if not touch else ry + 22.0 * k), sub, int(16 * k), CREAM)
 	# puntos y munición, a la derecha
 	var py := bot - 92.0 * k if not touch else top + 26.0 * k
 	_text(Vector2(rgt, py), money(int(round(_shown))), int(30 * k), CREAM, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -212,7 +212,7 @@ func _draw_perks(x: float, y: float, k: float) -> void:
 		i += 1
 	# el material con el que se refuerza
 	var b: Dictionary = D.board(game.board_mat)
-	_text(Vector2(x + float(i) * 32.0 * k, y - 3.0 * k), "Tablas: %s" % String(b.name).to_lower(), int(14 * k), Color(CREAM, 0.75))
+	_text(Vector2(x + float(i) * 32.0 * k, y - 3.0 * k), "Tablas: %s" % String(b.name).to_lower(), int(15 * k), Color(CREAM, 0.95))
 	var j := 0
 	for id: String in game.power:
 		_text(Vector2(size.x * 0.5, insets.y + 30.0 * k + float(j) * 22.0 * k), "%s · %d s" % [D.DROPS[id].name, int(ceil(float(game.power[id])))], int(17 * k),

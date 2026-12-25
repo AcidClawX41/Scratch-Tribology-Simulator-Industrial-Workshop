@@ -5,6 +5,7 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
+uniform vec3 glow = vec3(0.0); // ojos encendidos (modo asedio)
 uniform vec4 iris : source_color = vec4(0.8, 0.5, 0.1, 1.0);
 uniform vec4 sclera : source_color = vec4(0.9, 0.86, 0.78, 1.0);
 uniform float iris_r = 0.55;
@@ -36,5 +37,5 @@ void fragment() {
 	ROUGHNESS = 0.06;
 	SPECULAR = 0.9;
 	float glint = smoothstep(0.972, 0.99, dot(NORMAL, normalize(vec3(-0.35, 0.55, 0.76))));
-	EMISSION = vec3(0.9) * glint;
+	EMISSION = vec3(0.9) * glint + glow;
 }

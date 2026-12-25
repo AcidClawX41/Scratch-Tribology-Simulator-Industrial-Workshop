@@ -108,7 +108,7 @@ const SPECIES := {
 ## Armas. dmg por bala (o perdigón), rpm, mag (cargador), reserve, reload (s; uno a uno si shells), spread (grados desde la
 ## cadera), ads (apuntando), kick (grados), fov (al apuntar), price y ammo (en la pared). Juego.
 const WEAPONS := {
-	"colt": { "name": "Pistola .45", "note": "Tipo 1911. Con ella empiezas.", "dmg": 34.0, "crit": 2.0, "rpm": 340.0, "mag": 8,
+	"colt": { "name": "Colt .45", "note": "Tipo 1911. Con ella empiezas.", "dmg": 34.0, "crit": 2.0, "rpm": 340.0, "mag": 8,
 		"reserve": 64, "reload": 1.7, "spread": 1.1, "ads": 0.25, "kick": 1.5, "fov": 58.0, "price": 500, "ammo": 250, "pierce": 1 },
 	"revolver": { "name": "Revólver .38", "note": "Seis tiros, y cada uno cuenta.", "dmg": 88.0, "crit": 2.2, "rpm": 170.0, "mag": 6,
 		"reserve": 48, "reload": 2.6, "spread": 0.9, "ads": 0.15, "kick": 3.6, "fov": 56.0, "price": 900, "ammo": 450, "pierce": 1 },

@@ -91,6 +91,88 @@ LGPL 2.1 is reproduced at the end of this file.
 | react-native-svg, react-native-safe-area-context, @react-native-community/slider | MIT |
 | @expo-google-fonts/syne, @expo-google-fonts/space-mono | MIT (package code); the fonts are OFL-1.1 |
 
+## Models, textures and sounds of the siege mode
+
+`godot/app/siege/` contains third-party assets, downloaded on 2026-12-25 and converted with the scripts in
+`godot/tools/siege/`. Everything is CC0 (public domain dedication) or public domain, except the soldier's arms, which are
+MIT. The CC0 assets do not require attribution; it is given here anyway.
+
+### Models
+
+| Files | Original | Author | License | Changes |
+|---|---|---|---|---|
+| `armas/colt.glb` | [Pistol](https://opengameart.org/content/pistol-5) | loafbrr_1 | CC0 | scaled, moving parts split |
+| `armas/asalto.glb` | [AK](https://opengameart.org/content/ak) | loafbrr_1 | CC0 | same |
+| `armas/revolver.glb` | [Detective Special Revolver](https://opengameart.org/content/detective-special-revolver) | LonesomeDucky | CC0 | same |
+| `armas/subfusil.glb` | [Sten Smg](https://opengameart.org/content/sten-smg) | ege | CC0 | same; new materials |
+| `armas/recortada.glb` | [Double Barrel Shotgun](https://opengameart.org/content/double-barrel-shotgun) | Jean PFP | CC0 | scaled |
+| `armas/bombeo.glb` | [Shotgun](https://opengameart.org/content/shotgun-1) | MikeMoon | CC0 | scaled; new materials |
+| `armas/cerrojo.glb` | [bolt_action_rifle_7_62](https://polyhaven.com/a/bolt_action_rifle_7_62) | Mateusz Sadek | CC0 | scaled |
+| `armas/brazos.glb` | [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), `Military_Male_01` | Microsoft | MIT | only the arms, with their bones |
+
+The furniture in `muebles/` comes from [Poly Haven](https://polyhaven.com) (CC0), with smaller textures: `Barrel_01`
+(Jorge Camacho), `wooden_crate_02` (James Ray Cock, Jurita Burger), `ammo_box` (DanKit), `old_military_crate` (Jack
+Mavar), `wooden_military_crate` (Prabhjinder Singh), `steel_frame_shelves_01` and `portable_generator` (James Ray Cock),
+`vintage_radio_transceiver` (Mateusz Sadek), `metal_office_desk` and `caged_hanging_light` (Ulan Cabanilla),
+`painted_wooden_chair_01` and `industrial_wall_lamp` (Kuutti Siitonen), `metal_tool_chest` (Yann Kervran, John
+Hutcheson), `bench_vice_01` (Yann Kervran, Antanas Kep), `old_tyre` (MP) and `stick_grenade` (singaii).
+
+### Textures
+
+`tex/`, also from Poly Haven (CC0), resized and repacked: `red_brick_plaster_patch_02`, `factory_brick`, `metal_plate`,
+`rough_wood` and `brown_mud_leaves_01` (Rob Tuytel), `concrete_floor_worn_02` and `oak_wood_planks` (Dimitrios Savva),
+`concrete_wall_008` (Dario Barresi, Charlotte Baglioni), `old_wooden_floor_02` (Charlotte Baglioni, Jenelle van Heerden)
+and `rusty_metal_04` (Amal Kumar).
+
+### Sounds
+
+`snd/`: cut, filtered and mixed by `sonidos.py` and `voces.py`.
+
+| Used for | Original | Author | License |
+|---|---|---|---|
+| Gunshots, explosion | [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) | Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney | CC0 |
+| Reloads | [Gun Reload Sound Effects](https://opengameart.org/content/gun-reload-sound-effects) | BMacZero | CC0 |
+| Slide, bolt | [Gun reload sounds](https://opengameart.org/content/gun-reload-sounds) | SpringySpringo | CC0 |
+| Shotgun shells | [Shotgun Reload Sound effects](https://opengameart.org/content/shotgun-reload-sound-effects) | zer0_sol | CC0 |
+| Wood and metal | [100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) | rubberduck | CC0 |
+| Breaking boards, glass and stone | [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) | rubberduck | CC0 |
+| Splintering, impacts | [35 wooden cracks/hits/destructions](https://opengameart.org/content/35-wooden-crackshitsdestructions), [5 break, crunch impacts](https://opengameart.org/content/5-break-crunch-impacts) | Independent.nu (submitted by qubodup) | CC0 |
+| Claw scratches | [Scrapes](https://opengameart.org/content/scrapes) | AntumDeluge | CC0 |
+| Bear | [Bear Growls](https://opengameart.org/content/bear-growls) | AntumDeluge | CC0 |
+| Tiger | [Animal or beast sounds](https://opengameart.org/content/animal-or-beast-sounds) | pauliuw | CC0 |
+| Tiger, Velociraptor, cassowary | [80 CC0 creature SFX](https://opengameart.org/content/80-cc0-creature-sfx) | rubberduck | CC0 |
+| Fire | [Fireplace Sound loop](https://opengameart.org/content/fireplace-sound-loop) | PagDev | CC0 |
+| Ambience | [Ambient horror](https://opengameart.org/content/ambient-horror) | techiew | CC0 |
+| Eagle, falcon | [Bald Eagle, Yellowstone National Park](https://commons.wikimedia.org/wiki/File:Bald_Eagle_Yellowstone_National_Park.ogg) | National Park Service | Public domain (US federal government) |
+
+The barn owl, eagle-owl and vulture calls, the footsteps and the knife swish are synthesized by `voces.py`.
+
+### Microsoft Rocketbox: MIT License
+
+```
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## SIL Open Font License, Version 1.1
 
 ```text

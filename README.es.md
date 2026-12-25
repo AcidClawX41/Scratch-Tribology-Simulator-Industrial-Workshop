@@ -47,6 +47,7 @@ español. El programa es gratuito, no tiene anuncios, no recoge datos y no neces
 
 - [Tribología biológica](#tribología-biológica)
 - [Taller industrial](#taller-industrial)
+- [Modo asedio](#modo-asedio)
 - [Para alumnado y profesorado de FP](#para-alumnado-y-profesorado-de-fp)
 - [Capturas](#capturas)
 - [La física: modelos y ecuaciones](#la-física-modelos-y-ecuaciones)
@@ -177,6 +178,22 @@ y el agujero en la media sección.</sub></td>
 el torno, la amoladora y la fresadora, con el sonido de máquina generado a partir de sus velocidades reales.</p>
 
 ---
+
+## Modo asedio
+
+Un juego aparte, en primera persona, para divertirse. Eres un soldado encerrado de noche en el taller y los animales del
+laboratorio quieren entrar: primero lechuzas y halcones; después águilas, velocirraptores, casuarios, tigres y osos.
+
+- **Las barricadas obedecen a la física de garras.** Cada tablón tiene su material y su grosor, y cada zarpazo deja la
+  marca que calcula el modelo: arañazos, desgarros o un agujero de lado a lado. El pino aguanta dos golpes de tigre; el
+  aluminio de 12 mm frena la queratina, pero no el acero.
+- **Las garras mejoran con las rondas**, de la queratina al titanio, el acero, el carburo de tungsteno y el diamante. En
+  las paredes mejoras tus tablones, del pino al diamante.
+- Siete armas de fuego, un mapa de tres plantas, puntos, ventajas y un menú con su bestiario y sus tablas de materiales.
+
+La vida, el daño y los precios son números del juego. Reglas y arquitectura: [docs/ASEDIO.md](docs/ASEDIO.md).
+
+![Modo asedio: tablones rotos en el vestíbulo](docs/img/asedio-partida.jpg)
 
 ## Para alumnado y profesorado de FP
 

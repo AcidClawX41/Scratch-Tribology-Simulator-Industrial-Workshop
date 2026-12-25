@@ -47,6 +47,7 @@ castellà. El programa és gratuït, no té anuncis, no recull dades i no necess
 
 - [Tribologia biològica](#tribologia-biològica)
 - [Taller industrial](#taller-industrial)
+- [Mode setge](#mode-setge)
 - [Per a alumnat i professorat d'FP](#per-a-alumnat-i-professorat-dfp)
 - [Captures](#captures)
 - [La física: models i equacions](#la-física-models-i-equacions)
@@ -176,6 +177,22 @@ el forat a la mitja secció.</sub></td>
 torn, la radial i la fresadora, amb el so de màquina generat a partir de les seves velocitats reals.</p>
 
 ---
+
+## Mode setge
+
+Un joc a part, en primera persona, per divertir-se. Ets un soldat tancat de nit al taller i els animals del laboratori
+volen entrar: primer òlibes i falcons; després àguiles, velociraptors, casuaris, tigres i ossos.
+
+- **Les barricades obeeixen la física d'urpes.** Cada tauló té el seu material i el seu gruix, i cada urpada deixa la marca
+  que calcula el model: esgarrapades, esquinços o un forat de banda a banda. El pi aguanta dos cops de tigre; l'alumini
+  de 12 mm atura la queratina, però no l'acer.
+- **Les urpes milloren amb les rondes**, de la queratina al titani, l'acer, el carbur de tungstè i el diamant. A les parets
+  millores els teus taulons, del pi al diamant.
+- Set armes de foc, un mapa de tres plantes, punts, avantatges i un menú amb el seu bestiari i les seves taules de materials.
+
+La vida, el dany i els preus són números del joc. Regles i arquitectura: [docs/ASEDIO.md](docs/ASEDIO.md) (en castellà).
+
+![Mode setge: taulons trencats al vestíbul](docs/img/asedio-partida.jpg)
 
 ## Per a alumnat i professorat d'FP
 
