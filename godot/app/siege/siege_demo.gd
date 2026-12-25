@@ -55,7 +55,14 @@ func _ready() -> void:
 		g.to_spawn = 0
 		var i := 0
 		for id: String in String(arg.sp).split(","):
-			g.spawn(id, int(arg.get("tier", "0")), int(arg.get("win", "0")) + i)
+			var e: RefCounted = g.spawn(id, int(arg.get("tier", "0")), int(arg.get("win", "0")) + i)
+			if arg.has("alpha"):
+				e.make_alpha()
+			if arg.has("at"):  # --at=x,y,z: ya dentro, ahí
+				var q := String(arg.at).split(",")
+				e.pos = Vector3(float(q[0]) + i * 1.6, float(q[1]), float(q[2]))
+				e.phase = "caza"
+				e.yaw = PI
 			i += 1
 	g.points = int(arg.get("pts", "500"))
 	if arg.has("power"):  # con corriente, y con --power=2 las trampas en marcha

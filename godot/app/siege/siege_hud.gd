@@ -338,6 +338,10 @@ func _draw_prompt(s: Vector2, k: float) -> void:
 			_text(Vector2(s.x * 0.5, y), "%s: %s" % [o.text, "ya no se puede subir más" if o.kind in ["banco", "mejora"] else "ya lo tienes"], int(18 * k), Color(CREAM, 0.6), HORIZONTAL_ALIGNMENT_CENTER)
 		else:
 			var ok: bool = game.points >= int(o.price)
+			if o.kind == "marco" and not ok:
+				# se pasa mucho junto a las ventanas: sin puntos para el marco, solo una línea discreta
+				_text(Vector2(s.x * 0.5, y), "%s · %s" % [o.text, money(int(o.price))], int(14 * k), Color(CREAM, 0.45), HORIZONTAL_ALIGNMENT_CENTER)
+				return
 			_text(Vector2(s.x * 0.5, y), "[%s]  %s%s" % [use, o.text, " · " + money(int(o.price)) if int(o.price) > 0 else ""], int(21 * k), MINT if ok else RED, HORIZONTAL_ALIGNMENT_CENTER)
 			if String(o.get("note", "")) != "":
 				_text(Vector2(s.x * 0.5, y + 24.0 * k), o.note, int(15 * k), Color(CREAM, 0.8), HORIZONTAL_ALIGNMENT_CENTER)

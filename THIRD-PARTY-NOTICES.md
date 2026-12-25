@@ -146,6 +146,9 @@ and `rusty_metal_04` (Amal Kumar).
 | Eagle, falcon | [Bald Eagle, Yellowstone National Park](https://commons.wikimedia.org/wiki/File:Bald_Eagle_Yellowstone_National_Park.ogg) | National Park Service | Public domain (US federal government) |
 
 The barn owl, eagle-owl and vulture calls, the footsteps and the knife swish are synthesized by `voces.py`.
+The rain, thunder, traps, switch, shell casings, disc launcher, paper and roof fan are synthesized by `edificio.py`. The
+wall decals, signs and posters (`calcas.png`, `carteles.jpg`) are drawn by `calcas.py`, and the disc launcher, the gum and
+ammunition machines and the rest of the furniture are built in code. None of it comes from third parties.
 
 ### Microsoft Rocketbox: MIT License
 

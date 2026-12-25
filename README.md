@@ -188,9 +188,12 @@ owls and falcons first, then eagles, *Velociraptor*, cassowary, tiger and bear.
 - **The barricades obey the claw physics.** Each board has its material and thickness, and each strike leaves the mark the
   model computes: scratches, tears or a hole right through. Pine lasts two tiger strikes; 12 mm aluminium stops keratin,
   but not steel.
-- **Claws improve with the rounds**, from keratin to titanium, steel, tungsten carbide and diamond. You upgrade your
-  boards on the walls, from pine to diamond.
-- Seven firearms, a three-storey map, points, perks, and a menu with its own bestiary and material tables.
+- **Claws improve with the rounds**, from keratin to titanium, steel, tungsten carbide and diamond. So do you: eleven
+  board materials, from pine to diamond, and each one scratches, bends or shatters in its own way. The pieces fall with
+  the physics engine and weigh what their material weighs.
+- **Everything levels up, at a rising price:** each window's frame, your guns, your ammunition and your perks. There is
+  gum with effects, electric traps and a crate of random weapons.
+- Eight weapons, thirteen rooms on four levels, alpha rounds, and a menu with a bestiary, material tables and a notebook.
 
 Health, damage and prices are game numbers. Rules and architecture: [docs/ASEDIO.md](docs/ASEDIO.md) (Spanish).
 

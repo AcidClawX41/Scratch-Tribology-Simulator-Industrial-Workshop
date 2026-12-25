@@ -47,6 +47,19 @@ func test_los_ajustes_y_los_records_se_recuerdan() -> void:
 	assert_eq(o.records.map(func(r: Dictionary) -> int: return r.round), [11, 9, 7, 6, 5])
 
 
+func test_las_hojas_del_cuaderno_se_guardan() -> void:
+	var s := _section()
+	s._on_said({ "k": "nota", "i": 2, "n": 1, "all": false })
+	s._on_said({ "k": "nota", "i": 2, "n": 1, "all": false })
+	s._on_said({ "k": "nota", "i": 5, "n": 2, "all": false })
+	var o := _section()
+	assert_eq(o.notes, [2, 5], "una vez cada una, y se recuerdan al volver")
+	o.menu.show_page("cuaderno")
+	var texts: Array = o.menu.body.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+	assert_true(texts.any(func(t: String) -> bool: return t.contains(String(o.menu.D.NOTES[2].title))), "y se pueden releer")
+	assert_true(texts.has("Hoja 1"), "las que faltan, sin destripar")
+
+
 func test_en_la_app_va_a_pantalla_completa_mientras_se_juega() -> void:
 	var m: Control = Main.instantiate()
 	m.settings_path = CFG

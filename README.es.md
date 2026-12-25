@@ -187,9 +187,12 @@ laboratorio quieren entrar: primero lechuzas y halcones; después águilas, velo
 - **Las barricadas obedecen a la física de garras.** Cada tablón tiene su material y su grosor, y cada zarpazo deja la
   marca que calcula el modelo: arañazos, desgarros o un agujero de lado a lado. El pino aguanta dos golpes de tigre; el
   aluminio de 12 mm frena la queratina, pero no el acero.
-- **Las garras mejoran con las rondas**, de la queratina al titanio, el acero, el carburo de tungsteno y el diamante. En
-  las paredes mejoras tus tablones, del pino al diamante.
-- Siete armas de fuego, un mapa de tres plantas, puntos, ventajas y un menú con su bestiario y sus tablas de materiales.
+- **Las garras mejoran con las rondas**, de la queratina al titanio, el acero, el carburo de tungsteno y el diamante. Tú
+  también: once materiales de tablón, del pino al diamante, y cada uno se raya, se dobla o estalla a su manera. Los
+  trozos caen con el motor de físicas y pesan lo que su material.
+- **Todo sube de nivel, y cada vez cuesta más:** el marco de cada ventana, las armas, la munición y las mejoras del
+  soldado. Hay chicles con efectos, trampas eléctricas y un cajón de armas al azar.
+- Ocho armas, trece salas en cuatro alturas, rondas con alfa, y un menú con bestiario, tablas de materiales y cuaderno.
 
 La vida, el daño y los precios son números del juego. Reglas y arquitectura: [docs/ASEDIO.md](docs/ASEDIO.md).
 

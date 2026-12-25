@@ -177,7 +177,7 @@ const TRAPS := {
 const TRAP_ZONE := Vector2(0.75, 1.1)
 
 ## El alfa: uno grande, con mucha vida, que entra a mitad de algunas rondas. Al caer suelta siempre un premio.
-const ALPHA := { "from": 8, "every": 4, "hp": 5.0, "dmg": 1.3, "scale": 1.22, "pts": 500 }
+const ALPHA := { "from": 8, "every": 4, "hp": 2.5, "dmg": 1.1, "scale": 1.22, "pts": 500 }
 
 ## El cuaderno del turno de noche: hojas perdidas por el edificio. at: dónde.
 const NOTES := [
@@ -214,6 +214,7 @@ const DROPS_PER_ROUND := 3
 
 ## El soldado.
 const HEALTH := 100.0
+const HIT_MAX := 0.75  # juego: ningún golpe se lleva más de esta parte de la vida entera; siempre da tiempo a reaccionar
 const HEAL_WAIT_S := 4.5
 const HEAL_PER_S := 28.0
 const REPAIR_S := 0.75

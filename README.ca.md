@@ -186,9 +186,12 @@ volen entrar: primer òlibes i falcons; després àguiles, velociraptors, casuar
 - **Les barricades obeeixen la física d'urpes.** Cada tauló té el seu material i el seu gruix, i cada urpada deixa la marca
   que calcula el model: esgarrapades, esquinços o un forat de banda a banda. El pi aguanta dos cops de tigre; l'alumini
   de 12 mm atura la queratina, però no l'acer.
-- **Les urpes milloren amb les rondes**, de la queratina al titani, l'acer, el carbur de tungstè i el diamant. A les parets
-  millores els teus taulons, del pi al diamant.
-- Set armes de foc, un mapa de tres plantes, punts, avantatges i un menú amb el seu bestiari i les seves taules de materials.
+- **Les urpes milloren amb les rondes**, de la queratina al titani, l'acer, el carbur de tungstè i el diamant. Tu
+  també: onze materials de tauló, del pi al diamant, i cadascun es ratlla, es doblega o esclata a la seva manera. Els
+  trossos cauen amb el motor de físiques i pesen el que el seu material.
+- **Tot puja de nivell, i cada vegada costa més:** el marc de cada finestra, les armes, la munició i les millores del
+  soldat. Hi ha xiclets amb efectes, trampes elèctriques i un calaix d'armes a l'atzar.
+- Vuit armes, tretze sales en quatre alçades, rondes amb alfa, i un menú amb bestiari, taules de materials i quadern.
 
 La vida, el dany i els preus són números del joc. Regles i arquitectura: [docs/ASEDIO.md](docs/ASEDIO.md) (en castellà).
 

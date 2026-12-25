@@ -211,6 +211,17 @@ func test_cajon_y_cuaderno() -> void:
 	assert_eq(g.points, D.START_POINTS + D.NOTES_PRIZE, "y el cuaderno entero tiene premio")
 
 
+func test_nadie_mata_de_un_golpe_a_un_soldado_sano() -> void:
+	var g := Game.new("golpe")
+	var e: RefCounted = g.spawn("oso", D.TIERS.size() - 1, 0)
+	e.make_alpha()
+	for id: String in e.spec.attacks:
+		g.hp = g.hp_max()
+		e.atk = id
+		g._hurt_player(float(e.spec.dmg) * float(D.ATTACKS[id].k) * float(D.tier(e.tier).dmg), e)
+		assert_true(g.hp > 0.0 and g.state != "fin", "%s de oso alfa con diamante" % id)
+
+
 func test_el_alfa() -> void:
 	assert_eq(Waves.alpha(4), "", "no antes de la ronda %d" % D.ALPHA.from)
 	assert_true(Waves.alpha(8) != "", "en la 8 sí")

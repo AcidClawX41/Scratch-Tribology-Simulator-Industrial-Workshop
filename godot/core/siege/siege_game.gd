@@ -401,6 +401,7 @@ func _hurt_player(d: float, e: Enemy) -> void:
 		d *= float(D.ALPHA.dmg)
 	if bool(e.spec.air):
 		d *= perk_k("guante", 1.0)
+	d = minf(d, hp_max() * D.HIT_MAX)
 	hp -= d
 	since_hurt = 0.0
 	_say("herida", { "e": e, "dmg": d, "how": String(D.ATTACKS[e.atk].how) if e.atk != "" else "aranazo", "from": e.pos })
