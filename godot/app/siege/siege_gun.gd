@@ -15,6 +15,9 @@ const INFO := {
 	"asalto": { "muzzle": Vector3(0, 0.075, -0.602), "eye": 0.137, "left": Vector3(0, 0.03, -0.31), "box": [-0.602, 0.272] },
 }
 
+## La madera de estos dos originales es casi blanca y casi naranja: barniz de nogal.
+const TINT := { "recortada": Color(0.62, 0.46, 0.36), "asalto": Color(0.62, 0.52, 0.48) }
+
 static var _mats := {}
 
 
@@ -50,12 +53,19 @@ static func _plain(key: String) -> StandardMaterial3D:
 static func make(id: String) -> Node3D:
 	var n: Node3D = (load(DIR % id) as PackedScene).instantiate()
 	n.name = id
+	if id == "subfusil":
+		# el cargador del modelo viene suelto, a un palmo: a su sitio
+		part(n, "cargador").position.x += 0.1
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for s in m.mesh.get_surface_count():
 			var src := m.mesh.surface_get_material(s)
 			var tex := src is BaseMaterial3D and (src as BaseMaterial3D).albedo_texture != null
+			if TINT.has(id) and tex:
+				var c: BaseMaterial3D = src.duplicate()
+				c.albedo_color = TINT[id]
+				m.set_surface_override_material(s, c)
 			if not tex:
 				m.set_surface_override_material(s, _plain("madera" if src != null and src.resource_name.strip_edges().begins_with("Wood") else "metal"))
 	return n

@@ -148,7 +148,7 @@ void fragment() {
 		vec3 fresh = vec3(0.86, 0.66, 0.4) * (0.7 + 0.5 * grain);
 		col = mix(col, fresh, clamp(raw + edge * wear, 0.0, 1.0));
 	} else if (kind == 1) {
-		col = tc * vec3(0.8, 0.6, 0.44);
+		col = mix(vec3(dot(tc, vec3(0.4))), tc, 0.55) * vec3(0.66, 0.55, 0.45);
 		rough *= 0.6; // la laca
 		vec3 fresh = vec3(0.62, 0.4, 0.22) * (0.65 + 0.55 * grain);
 		col = mix(col, fresh, clamp(raw + edge * wear, 0.0, 1.0));

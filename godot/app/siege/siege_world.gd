@@ -300,6 +300,14 @@ func _make_doors() -> void:
 		_doors[d.id] = n
 
 
+## Partida nueva: los escombros, otra vez en su sitio.
+func reset_doors() -> void:
+	for id: String in _doors:
+		(_doors[id] as Node3D).queue_free()
+	_doors.clear()
+	_make_doors()
+
+
 func open_door(id: String, now := false) -> void:
 	var n: Node3D = _doors.get(id)
 	if n == null:
@@ -512,6 +520,9 @@ func _environment() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.15
 	env.tonemap_white = 5.0
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 0.78
+	env.adjustment_contrast = 1.06
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.10, 0.13, 0.20)
 	env.fog_density = 0.022

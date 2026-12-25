@@ -48,7 +48,9 @@ const ValueSlider = preload("res://app/common/value_slider.gd")
 const SETTINGS := "user://ajustes.cfg"
 const LAB_SCENE := "res://app/lab/lab_section.tscn"
 const TALLER_SCENE := "res://app/taller/taller_section.tscn"
-const SECTIONS := [["bio", "Tribología biológica"], ["taller", "Taller industrial"]]
+const SIEGE_SCENE := "res://app/siege/siege_section.tscn"
+const SCENES := { "bio": LAB_SCENE, "taller": TALLER_SCENE, "asedio": SIEGE_SCENE }
+const SECTIONS := [["bio", "Tribología biológica"], ["taller", "Taller industrial"], ["asedio", "Asedio"]]
 ## Crédito de la fuente de emoji (un subconjunto: godot/tools/emoji.mjs).
 const EMOJI_CREDIT := ("Subconjunto de Noto Color Emoji 2.047 © 2022 Google Inc. (github.com/googlefonts/noto-emoji), con "
 	+ "licencia SIL Open Font License 1.1: solo los emoji que usan los textos del programa.")
@@ -84,6 +86,8 @@ var art: ArtCache
 var ui_sound: SfxPlayer
 var host: Control
 var topbar: WrapBox
+var bar_pad: MarginContainer
+var foot_pad: MarginContainer
 var brand: HBoxContainer
 var logo_box: PanelContainer
 var kicker: Label
@@ -242,7 +246,7 @@ func setup() -> void:
 	_root = root
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
-	var bar_pad := Ui.margin(16, 12, 16, 10)
+	bar_pad = Ui.margin(16, 12, 16, 10)
 	topbar = WrapBox.new(14.0, 10.0)
 	bar_pad.add_child(topbar)
 	root.add_child(bar_pad)
@@ -297,7 +301,7 @@ func setup() -> void:
 	host.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	host.clip_contents = true
 	root.add_child(host)
-	var foot_pad := Ui.margin(16, 6, 16, 8)
+	foot_pad = Ui.margin(16, 6, 16, 8)
 	foot = Ui.hbox(12)
 	footer_label = Ui.para("", "Footer")
 	foot.add_child(footer_label)
@@ -658,7 +662,7 @@ func _page(id: String) -> Control:
 	if pages.has(id):
 		return pages[id]
 	var page: Control = null
-	var path := LAB_SCENE if id == "bio" else TALLER_SCENE
+	var path: String = SCENES.get(id, TALLER_SCENE)
 	var scene: PackedScene = load(path) as PackedScene if ResourceLoader.exists(path) else null
 	if scene != null:
 		var node: Node = scene.instantiate()
@@ -679,7 +683,16 @@ func _page(id: String) -> Control:
 	# una sección con varias páginas (la tribología biológica: banco y coche en marcha) cambia el titular con ellas
 	if page.has_signal("headline_changed"):
 		page.connect("headline_changed", _on_headline_changed.bind(id))
+	# el asedio, mientras se juega, ocupa toda la ventana
+	if page.has_signal("immersive"):
+		page.connect("immersive", set_immersive)
 	return page
+
+
+## Esconde la barra de arriba y el pie (una partida del asedio) o los devuelve.
+func set_immersive(on: bool) -> void:
+	bar_pad.visible = not on
+	foot_pad.visible = not on
 
 
 ## El titular de la sección que se ve, cuando cambia de página.

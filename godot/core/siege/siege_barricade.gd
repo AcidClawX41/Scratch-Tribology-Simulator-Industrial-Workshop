@@ -81,5 +81,17 @@ static func hits_to_break(species: String, tier_i: int, board_i: int, attack: St
 	return int(ceil(1.0 / float(bite(species, tier_i, board_i, attack).part) - 1.0e-6))
 
 
+## El ataque de esa especie que antes tira el tablón: { attack, hits, through (si alguno lo atraviesa) }.
+static func best(species: String, tier_i: int, board_i: int) -> Dictionary:
+	var out := { "attack": "", "hits": 9999, "through": false }
+	for a: String in D.SPECIES[species].attacks:
+		var n := hits_to_break(species, tier_i, board_i, a)
+		if n < int(out.hits):
+			out.hits = n
+			out.attack = a
+		out.through = bool(out.through) or bool(bite(species, tier_i, board_i, a).through)
+	return out
+
+
 static func clear_cache() -> void:
 	_cache.clear()
