@@ -3,25 +3,27 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://w34djwq0sjfm"
-path="res://.godot/imported/oxido_n.jpg-3a1c50ee097efc17862ceab12e9bc0b8.ctex"
+path.bptc="res://.godot/imported/oxido_n.jpg-3a1c50ee097efc17862ceab12e9bc0b8.bptc.ctex"
+path.astc="res://.godot/imported/oxido_n.jpg-3a1c50ee097efc17862ceab12e9bc0b8.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://app/siege/tex/oxido_n.jpg"
-dest_files=["res://.godot/imported/oxido_n.jpg-3a1c50ee097efc17862ceab12e9bc0b8.ctex"]
+dest_files=["res://.godot/imported/oxido_n.jpg-3a1c50ee097efc17862ceab12e9bc0b8.bptc.ctex", "res://.godot/imported/oxido_n.jpg-3a1c50ee097efc17862ceab12e9bc0b8.astc.ctex"]
 
 [params]
 
-compress/mode=3
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

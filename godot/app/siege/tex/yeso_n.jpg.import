@@ -3,25 +3,27 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cev55tgunivww"
-path="res://.godot/imported/yeso_n.jpg-141c92d193fca7bc6e1bbd25393b7737.ctex"
+path.bptc="res://.godot/imported/yeso_n.jpg-141c92d193fca7bc6e1bbd25393b7737.bptc.ctex"
+path.astc="res://.godot/imported/yeso_n.jpg-141c92d193fca7bc6e1bbd25393b7737.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://app/siege/tex/yeso_n.jpg"
-dest_files=["res://.godot/imported/yeso_n.jpg-141c92d193fca7bc6e1bbd25393b7737.ctex"]
+dest_files=["res://.godot/imported/yeso_n.jpg-141c92d193fca7bc6e1bbd25393b7737.bptc.ctex", "res://.godot/imported/yeso_n.jpg-141c92d193fca7bc6e1bbd25393b7737.astc.ctex"]
 
 [params]
 
-compress/mode=3
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

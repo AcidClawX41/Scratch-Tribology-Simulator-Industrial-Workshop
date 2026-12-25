@@ -3,25 +3,27 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b2c8fv7e3cekn"
-path="res://.godot/imported/damero_n.jpg-3a1b4a2cbb07ad05c7c52feb3fd1270d.ctex"
+path.bptc="res://.godot/imported/damero_n.jpg-3a1b4a2cbb07ad05c7c52feb3fd1270d.bptc.ctex"
+path.astc="res://.godot/imported/damero_n.jpg-3a1b4a2cbb07ad05c7c52feb3fd1270d.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://app/siege/tex/damero_n.jpg"
-dest_files=["res://.godot/imported/damero_n.jpg-3a1b4a2cbb07ad05c7c52feb3fd1270d.ctex"]
+dest_files=["res://.godot/imported/damero_n.jpg-3a1b4a2cbb07ad05c7c52feb3fd1270d.bptc.ctex", "res://.godot/imported/damero_n.jpg-3a1b4a2cbb07ad05c7c52feb3fd1270d.astc.ctex"]
 
 [params]
 
-compress/mode=3
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

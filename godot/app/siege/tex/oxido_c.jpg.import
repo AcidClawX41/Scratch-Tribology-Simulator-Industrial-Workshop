@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dmjlgnia04mnj"
-path="res://.godot/imported/oxido_c.jpg-1e158892f91fe625c99a1a59070e4838.ctex"
+path.s3tc="res://.godot/imported/oxido_c.jpg-1e158892f91fe625c99a1a59070e4838.s3tc.ctex"
+path.etc2="res://.godot/imported/oxido_c.jpg-1e158892f91fe625c99a1a59070e4838.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://app/siege/tex/oxido_c.jpg"
-dest_files=["res://.godot/imported/oxido_c.jpg-1e158892f91fe625c99a1a59070e4838.ctex"]
+dest_files=["res://.godot/imported/oxido_c.jpg-1e158892f91fe625c99a1a59070e4838.s3tc.ctex", "res://.godot/imported/oxido_c.jpg-1e158892f91fe625c99a1a59070e4838.etc2.ctex"]
 
 [params]
 
-compress/mode=3
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d3kyodv53f2jf"
-path="res://.godot/imported/ladrillo_c.jpg-2903d8ecf70d26e445c624703c361f15.ctex"
+path.s3tc="res://.godot/imported/ladrillo_c.jpg-2903d8ecf70d26e445c624703c361f15.s3tc.ctex"
+path.etc2="res://.godot/imported/ladrillo_c.jpg-2903d8ecf70d26e445c624703c361f15.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://app/siege/tex/ladrillo_c.jpg"
-dest_files=["res://.godot/imported/ladrillo_c.jpg-2903d8ecf70d26e445c624703c361f15.ctex"]
+dest_files=["res://.godot/imported/ladrillo_c.jpg-2903d8ecf70d26e445c624703c361f15.s3tc.ctex", "res://.godot/imported/ladrillo_c.jpg-2903d8ecf70d26e445c624703c361f15.etc2.ctex"]
 
 [params]
 
-compress/mode=3
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

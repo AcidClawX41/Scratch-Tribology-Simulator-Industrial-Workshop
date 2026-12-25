@@ -3,25 +3,27 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cn0hpcsf45vfe"
-path="res://.godot/imported/pino_n.jpg-8ae99ee33b45c74db047c4637f59424d.ctex"
+path.bptc="res://.godot/imported/pino_n.jpg-8ae99ee33b45c74db047c4637f59424d.bptc.ctex"
+path.astc="res://.godot/imported/pino_n.jpg-8ae99ee33b45c74db047c4637f59424d.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://app/siege/tex/pino_n.jpg"
-dest_files=["res://.godot/imported/pino_n.jpg-8ae99ee33b45c74db047c4637f59424d.ctex"]
+dest_files=["res://.godot/imported/pino_n.jpg-8ae99ee33b45c74db047c4637f59424d.bptc.ctex", "res://.godot/imported/pino_n.jpg-8ae99ee33b45c74db047c4637f59424d.astc.ctex"]
 
 [params]
 
-compress/mode=3
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

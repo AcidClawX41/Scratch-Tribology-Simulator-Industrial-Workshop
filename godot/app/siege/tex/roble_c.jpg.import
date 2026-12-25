@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d4v3rg2ky7pu"
-path="res://.godot/imported/roble_c.jpg-b15bda76787129648669b53034ebed13.ctex"
+path.s3tc="res://.godot/imported/roble_c.jpg-b15bda76787129648669b53034ebed13.s3tc.ctex"
+path.etc2="res://.godot/imported/roble_c.jpg-b15bda76787129648669b53034ebed13.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://app/siege/tex/roble_c.jpg"
-dest_files=["res://.godot/imported/roble_c.jpg-b15bda76787129648669b53034ebed13.ctex"]
+dest_files=["res://.godot/imported/roble_c.jpg-b15bda76787129648669b53034ebed13.s3tc.ctex", "res://.godot/imported/roble_c.jpg-b15bda76787129648669b53034ebed13.etc2.ctex"]
 
 [params]
 
-compress/mode=3
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
